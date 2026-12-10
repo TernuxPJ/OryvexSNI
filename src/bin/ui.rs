@@ -1488,7 +1488,11 @@ impl App {
                     glow_alpha,
                 );
                 painter.circle_filled(center, outer_r, glow_color);
-                painter.circle_stroke(center, inner_r + 5.0, egui::Stroke::new(3.0_f32, ring_color));
+                painter.circle_stroke(
+                    center,
+                    inner_r + 5.0,
+                    egui::Stroke::new(3.0_f32, ring_color),
+                );
                 let disc_fill = if self.light_mode {
                     egui::Color32::from_rgb(245, 249, 255)
                 } else if any_up {
