@@ -134,11 +134,7 @@ fn open_external_url(url: &str) {
     {
         let _ = Command::new("cmd").args(["/C", "start", "", url]).spawn();
     }
-    #[cfg(target_os = "macos")]
-    {
-        let _ = Command::new("open").arg(url).spawn();
-    }
-    #[cfg(all(unix, not(target_os = "macos")))]
+    #[cfg(unix)]
     {
         let _ = Command::new("xdg-open").arg(url).spawn();
     }
@@ -1966,16 +1962,6 @@ fn app_data_dir() -> PathBuf {
         }
     }
 
-    #[cfg(target_os = "macos")]
-    {
-        if let Some(home) = home_dir() {
-            return home
-                .join("Library")
-                .join("Application Support")
-                .join("sni-spoof-rs");
-        }
-    }
-
     #[cfg(target_os = "windows")]
     {
         if let Ok(appdata) = std::env::var("APPDATA") {
@@ -1985,7 +1971,7 @@ fn app_data_dir() -> PathBuf {
         }
     }
 
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    #[cfg(not(target_os = "windows"))]
     {
         if let Ok(xdg_data) = std::env::var("XDG_DATA_HOME") {
             if !xdg_data.trim().is_empty() {
@@ -2178,8 +2164,6 @@ fn default_xray_path() -> String {
 
 fn xray_download_url() -> Option<String> {
     let file = match (std::env::consts::OS, std::env::consts::ARCH) {
-        ("macos", "aarch64") => "Xray-macos-arm64-v8a.zip",
-        ("macos", "x86_64") => "Xray-macos-64.zip",
         ("linux", "aarch64") => "Xray-linux-arm64-v8a.zip",
         ("linux", "x86_64") => "Xray-linux-64.zip",
         ("windows", "x86_64") => "Xray-windows-64.zip",

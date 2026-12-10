@@ -86,10 +86,6 @@ pub fn start_proxy(cfg: Config) -> Result<RunningProxy, ProxyError> {
     let backend =
         sniffer::linux::AfPacketBackend::open(&upstream_sockaddrs).map_err(ProxyError::Sniffer)?;
 
-    #[cfg(target_os = "macos")]
-    let backend =
-        sniffer::macos::BpfBackend::open(&upstream_sockaddrs).map_err(ProxyError::Sniffer)?;
-
     #[cfg(target_os = "windows")]
     let backend = sniffer::windows::WinDivertBackend::open(&upstream_sockaddrs)
         .map_err(ProxyError::Sniffer)?;
@@ -208,15 +204,11 @@ pub fn platform_privilege_hint() -> &'static str {
     {
         "Run as root or grant CAP_NET_RAW to the binary."
     }
-    #[cfg(target_os = "macos")]
-    {
-        "Run with sudo so the BPF device can be opened."
-    }
     #[cfg(target_os = "windows")]
     {
         "Run as Administrator with WinDivert next to the executable."
     }
-    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
     {
         "This platform does not have a packet injection backend."
     }

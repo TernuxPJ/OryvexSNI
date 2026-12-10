@@ -33,16 +33,6 @@ jobs:
             name: sni-spoof-rs-linux-arm64
             ui_name: ""
             xray_asset: ""
-          - target: x86_64-apple-darwin
-            os: macos-15
-            name: sni-spoof-rs-macos-amd64
-            ui_name: sni-spoof-rs-ui-macos-amd64
-            xray_asset: Xray-macos-64.zip
-          - target: aarch64-apple-darwin
-            os: macos-15
-            name: sni-spoof-rs-macos-arm64
-            ui_name: sni-spoof-rs-ui-macos-arm64
-            xray_asset: Xray-macos-arm64-v8a.zip
           - target: x86_64-pc-windows-gnu
             os: windows-latest
             name: sni-spoof-rs-windows-amd64
@@ -302,24 +292,19 @@ jobs:
             - **Windows (x64) Installer:** `OryvexSNI-Setup-*-x64.exe`
             - **Windows (x64) Portable:** `sni-spoof-rs-windows-amd64.zip` (includes `sni-spoof-rs-ui.exe`, `sni-spoof-rs.exe`, `xray.exe`, `WinDivert`, and `wintun.dll`)
             - **Android (7.0+ & 8.0+ Universal):** `OryvexSNI-android-universal.apk` (plus `arm64-v8a` and `armeabi-v7a` splits)
-            - **Linux / macOS:** CLI & UI bundles (`.tar.gz` and standalone binaries)
+            - **Linux:** CLI & UI bundles (`.tar.gz` and standalone binaries)
 
       - name: Commit binaries to releases/ folder
         run: |
           mkdir -p releases
+          rm -f releases/*macos*
           cp dist/sni-spoof-rs-linux-amd64 releases/
           cp dist/sni-spoof-rs-linux-amd64-musl releases/ || true
           cp dist/sni-spoof-rs-linux-arm64 releases/
-          cp dist/sni-spoof-rs-macos-amd64 releases/
-          cp dist/sni-spoof-rs-macos-arm64 releases/
           cp dist/sni-spoof-rs-windows-amd64.zip releases/
           cp dist/sni-spoof-rs-ui-linux-amd64 releases/ || true
-          cp dist/sni-spoof-rs-ui-macos-amd64 releases/ || true
-          cp dist/sni-spoof-rs-ui-macos-arm64 releases/ || true
           cp dist/sni-spoof-rs-ui-linux-amd64-bundle.tar.gz releases/ || true
-          cp dist/sni-spoof-rs-ui-macos-amd64-bundle.tar.gz releases/ || true
-          cp dist/sni-spoof-rs-ui-macos-arm64-bundle.tar.gz releases/ || true
-          chmod +x releases/sni-spoof-rs-linux-* releases/sni-spoof-rs-macos-*
+          chmod +x releases/sni-spoof-rs-linux-*
           chmod +x releases/sni-spoof-rs-ui-* || true
           TAG="${GITHUB_REF#refs/tags/}"
           sed -i "s/Current version: \*\*v[0-9.]*\*\*/Current version: **${TAG}**/" releases/README.md || true

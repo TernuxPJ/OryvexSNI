@@ -6,14 +6,14 @@
 
 <p align="center">
   <strong>Native Rust TLS / SNI Spoofing Engine, Built-in SNI Scanner &amp; Xray All-in-One Desktop Client</strong><br/>
-  Ink Obsidian &amp; Royal Blue UI · Hero Connect Orb · WinDivert / Raw Socket Fragmentation · Windows, Linux &amp; macOS
+  Ink Obsidian &amp; Royal Blue UI · Hero Connect Orb · WinDivert / Raw Socket Fragmentation · Windows, Linux &amp; Android
 </p>
 
 <p align="center">
   <a href="https://github.com/TernuxPJ/OryvexSNI/releases/latest"><img src="https://img.shields.io/badge/Download-Latest%20Release-2563EB?style=for-the-badge" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/Core-Rust%20%2B%20egui-0A101D?style=for-the-badge" alt="Rust + egui" />
   <img src="https://img.shields.io/badge/Bypass-TLS%20SNI%20%2B%20Xray-16A34A?style=for-the-badge" alt="TLS SNI + Xray" />
-  <img src="https://img.shields.io/badge/Platforms-Windows%20%7C%20Linux%20%7C%20macOS-1F2937?style=for-the-badge" alt="Cross Platform" />
+  <img src="https://img.shields.io/badge/Platforms-Windows%20%7C%20Linux%20%7C%20Android-1F2937?style=for-the-badge" alt="Cross Platform" />
 </p>
 
 <p align="center">
@@ -34,14 +34,14 @@
 
 ## Overview
 
-**OryvexSNI** is a high-performance, zero-bloat **Rust** TLS SNI spoofing proxy, concurrent SNI domain scanner, and **Xray All-in-One** native desktop client built for circumventing Deep Packet Inspection (DPI) firewalls on **Windows, Linux, and macOS**. It intercepts and fragments or spoofs outbound TLS `ClientHello` SNI extensions at the socket/packet layer while seamlessly chaining with **Xray** (VLESS / VMess / Trojan) inside a sleek **Ink Obsidian & Royal Blue** GUI featuring a centered **Hero Connect Orb**.
+**OryvexSNI** is a high-performance, zero-bloat **Rust** TLS SNI spoofing proxy, concurrent SNI domain scanner, and **Xray All-in-One** native desktop client built for circumventing Deep Packet Inspection (DPI) firewalls on **Windows, Linux, and Android**. It intercepts and fragments or spoofs outbound TLS `ClientHello` SNI extensions at the socket/packet layer while seamlessly chaining with **Xray** (VLESS / VMess / Trojan) inside a sleek **Ink Obsidian & Royal Blue** GUI featuring a centered **Hero Connect Orb**.
 
 ### Key Capabilities at a Glance
 - **Native Rust TLS/SNI Spoofing Engine:** Manipulates and fragments TLS `ClientHello` handshakes at low latency with minimal CPU and memory overhead.
 - **All-in-One Xray Integration:** Import VLESS, VMess, Trojan, or raw Xray JSON configs directly and run **SNI Proxy + Xray** together behind a single toggle.
 - **Concurrent Built-in SNI Scanner:** Benchmark candidate SNI domains concurrently to discover clean, unthrottled endpoints on your current ISP before connecting.
 - **OryvexVPN-Style Hero Connect Orb:** Centered circular **CONNECT / DISCONNECT** orb with live state ring, active SNI & target readout, and instant Light/Dark theme switching.
-- **Cross-Platform Native Releases:** Automated GitHub Actions builds for Windows x64 (bundled with `WinDivert64.sys`, `WinDivert.dll`, `wintun.dll`, and `xray.exe`), Linux x64/ARM64, and macOS Intel/Apple Silicon.
+- **Cross-Platform Native Releases:** Automated GitHub Actions builds for Windows x64 (bundled with `WinDivert64.sys`, `WinDivert.dll`, `wintun.dll`, and `xray.exe`), Linux x64/ARM64, and Android 7.0+/8.0+ Universal.
 
 ---
 
@@ -98,14 +98,14 @@ flowchart LR
 
 ### 1. Low-Level Rust TLS Handshake Manipulation
 - Parses and rewrites TLS `ClientHello` SNI extensions and TCP record boundaries natively in Rust without garbage collection pauses or external runtime dependencies.
-- Supports both transparent packet-level interception (`WinDivert` on Windows) and portable local proxy forwarding across Windows, Linux, and macOS.
+- Supports both transparent packet-level interception (`WinDivert` on Windows) and portable local proxy forwarding across Windows, Linux, and Android.
 
 ### 2. Unified Desktop GUI (`src/bin/ui.rs`)
 - Built with `eframe`/`egui` using the **Ink Obsidian & Royal Blue** design system (`#08080A` canvas, `#0D0D10` elevated cards, `#2563EB` Royal Blue primary controls, `#10B981` Emerald active status).
 - Features a centered **Hero Connect Orb**, real-time connection log viewer, one-click exit IP test, and inline SNI scanner controls.
 
 ### 3. Strict Formatting & Cross-Platform CI Discipline
-- Enforces `cargo fmt --check`, Clippy linting, unit tests, and reproducible release packaging across Linux, macOS, and Windows toolchains.
+- Enforces `cargo fmt --check`, Clippy linting, unit tests, and reproducible release packaging across Linux, Windows, and Android toolchains.
 
 ### 4. Container & Headless Support
 - Ships with a production `Dockerfile` and automated container workflow so the core CLI engine can also be deployed cleanly in Docker environments.
@@ -124,7 +124,7 @@ flowchart LR
 
 ### Quick Start (Prebuilt Release)
 1. Download the latest archive for your OS from [GitHub Releases](https://github.com/TernuxPJ/OryvexSNI/releases/latest).
-2. Extract the bundle and run `sni-spoof-rs-ui.exe` (Windows — Administrator recommended for WinDivert) or `sni-spoof-rs-ui` (Linux / macOS).
+2. Extract the bundle and run `sni-spoof-rs-ui.exe` (Windows — Administrator recommended for WinDivert) or `sni-spoof-rs-ui` (Linux).
 3. Paste an Xray share link or select a scanned clean SNI domain, then click the **CONNECT** orb.
 
 ### Build from Source (Rust Stable)
@@ -152,5 +152,5 @@ cargo build --release --features ui --bin sni-spoof-rs-ui
 | Workflow | Trigger | Purpose |
 | --- | --- | --- |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Push, PR, Manual | Runs `cargo fmt --check`, `cargo clippy`, and `cargo test` using pinned `@v4` actions |
-| [`.github/workflows/release.yml`](.github/workflows/release.yml) | Tag `v*.*.*`, Manual | Builds Windows x64 (with WinDivert + WinTUN + Xray), Linux x64/ARM64, and macOS Intel/Apple Silicon bundles and publishes GitHub Releases |
+| [`.github/workflows/release.yml`](.github/workflows/release.yml) | Tag `v*.*.*`, Manual | Builds Windows x64 (with WinDivert + WinTUN + Xray), Linux x64/ARM64, and Android 7.0+/8.0+ Universal APKs and publishes GitHub Releases |
 | [`.github/workflows/docker-image.yml`](.github/workflows/docker-image.yml) | Push / Tag | Builds and validates the Docker container image for headless deployments |
