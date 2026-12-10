@@ -21,25 +21,16 @@ use sni_spoof_rs::{platform_privilege_hint, start_proxy, xray, RunningProxy};
 
 const LOG_MAX: usize = 300;
 const RESULT_MAX: usize = 800;
-const STATE_FILE: &str = "oryvex-sni-ui-state.json";
-const ORYVEX_ICON_RGBA: &[u8] = include_bytes!("../../branding/oryvex-sni-icon-64.rgba");
+const STATE_FILE: &str = "sni-spoof-rs-ui-state.json";
 #[cfg(windows)]
 const WINTUN_URL: &str = "https://www.wintun.net/builds/wintun-0.14.1.zip";
-
-fn load_oryvex_window_icon() -> Arc<egui::IconData> {
-    Arc::new(egui::IconData {
-        rgba: ORYVEX_ICON_RGBA.to_vec(),
-        width: 64,
-        height: 64,
-    })
-}
 
 fn main() -> eframe::Result<()> {
     if std::env::args()
         .skip(1)
         .any(|arg| arg == "-h" || arg == "--help")
     {
-        println!("Oryvex SNI (sni-spoof-rs-ui) -- Ink Obsidian desktop UI for Oryvex SNI");
+        println!("OryvexSNI -- native desktop UI for OryvexSNI");
         println!();
         println!("USAGE:");
         println!("  sni-spoof-rs-ui");
@@ -51,16 +42,15 @@ fn main() -> eframe::Result<()> {
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1020.0, 880.0])
-            .with_min_inner_size([560.0, 520.0])
-            .with_icon(load_oryvex_window_icon())
-            .with_title(format!("Oryvex SNI {}", env!("CARGO_PKG_VERSION"))),
+            .with_inner_size([980.0, 860.0])
+            .with_min_inner_size([720.0, 620.0])
+            .with_title(format!("OryvexSNI {}", env!("CARGO_PKG_VERSION"))),
         renderer: eframe::Renderer::Glow,
         ..Default::default()
     };
 
     eframe::run_native(
-        "Oryvex SNI",
+        "OryvexSNI",
         options,
         Box::new(move |cc| {
             let initial_light_mode = load_ui_state()
@@ -180,61 +170,38 @@ fn apply_theme(ctx: &egui::Context, light_mode: bool) {
         egui::Visuals::dark()
     };
 
-    visuals.window_rounding = egui::Rounding::same(10.0);
-    visuals.menu_rounding = egui::Rounding::same(8.0);
-    visuals.widgets.noninteractive.rounding = egui::Rounding::same(6.0);
-    visuals.widgets.inactive.rounding = egui::Rounding::same(6.0);
-    visuals.widgets.hovered.rounding = egui::Rounding::same(6.0);
-    visuals.widgets.active.rounding = egui::Rounding::same(6.0);
-    visuals.widgets.open.rounding = egui::Rounding::same(6.0);
-
     if light_mode {
-        visuals.panel_fill = egui::Color32::from_rgb(245, 247, 252);
+        visuals.panel_fill = egui::Color32::from_rgb(246, 248, 252);
         visuals.window_fill = egui::Color32::from_rgb(255, 255, 255);
-        visuals.extreme_bg_color = egui::Color32::from_rgb(235, 240, 249);
-        visuals.faint_bg_color = egui::Color32::from_rgb(241, 245, 252);
-        visuals.widgets.noninteractive.bg_stroke =
-            egui::Stroke::new(1.0, egui::Color32::from_rgb(218, 226, 239));
-        visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(238, 243, 251);
-        visuals.widgets.inactive.bg_stroke =
-            egui::Stroke::new(1.0, egui::Color32::from_rgb(210, 220, 236));
-        visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(223, 234, 255);
-        visuals.widgets.hovered.bg_stroke =
-            egui::Stroke::new(1.0, egui::Color32::from_rgb(47, 107, 255));
-        visuals.widgets.active.bg_fill = egui::Color32::from_rgb(203, 222, 255);
-        visuals.selection.bg_fill = egui::Color32::from_rgb(47, 107, 255);
-        visuals.hyperlink_color = egui::Color32::from_rgb(37, 99, 235);
+        visuals.extreme_bg_color = egui::Color32::from_rgb(232, 238, 247);
+        visuals.faint_bg_color = egui::Color32::from_rgb(239, 244, 250);
+        visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(239, 244, 250);
+        visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(225, 237, 255);
+        visuals.widgets.active.bg_fill = egui::Color32::from_rgb(209, 228, 255);
+        visuals.selection.bg_fill = egui::Color32::from_rgb(47, 111, 237);
+        visuals.hyperlink_color = egui::Color32::from_rgb(28, 100, 242);
     } else {
-        // Oryvex Ink Obsidian & Royal Blue Design System
-        visuals.panel_fill = egui::Color32::from_rgb(8, 10, 16);
-        visuals.window_fill = egui::Color32::from_rgb(11, 16, 28);
-        visuals.extreme_bg_color = egui::Color32::from_rgb(5, 7, 12);
-        visuals.faint_bg_color = egui::Color32::from_rgb(15, 22, 36);
-        visuals.widgets.noninteractive.bg_fill = egui::Color32::from_rgb(14, 19, 32);
-        visuals.widgets.noninteractive.bg_stroke =
-            egui::Stroke::new(1.0, egui::Color32::from_rgb(30, 41, 59));
-        visuals.widgets.noninteractive.fg_stroke.color = egui::Color32::from_rgb(241, 245, 249);
-        visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(20, 28, 46);
-        visuals.widgets.inactive.bg_stroke =
-            egui::Stroke::new(1.0, egui::Color32::from_rgb(36, 49, 73));
-        visuals.widgets.inactive.fg_stroke.color = egui::Color32::from_rgb(226, 232, 240);
-        visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(27, 41, 70);
-        visuals.widgets.hovered.bg_stroke =
-            egui::Stroke::new(1.0, egui::Color32::from_rgb(47, 107, 255));
+        visuals.panel_fill = egui::Color32::from_rgb(8, 8, 10);
+        visuals.window_fill = egui::Color32::from_rgb(13, 13, 16);
+        visuals.extreme_bg_color = egui::Color32::from_rgb(5, 8, 14);
+        visuals.faint_bg_color = egui::Color32::from_rgb(16, 20, 30);
+        visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(20, 20, 24);
+        visuals.widgets.inactive.fg_stroke.color = egui::Color32::from_rgb(235, 240, 250);
+        visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(22, 34, 62);
         visuals.widgets.hovered.fg_stroke.color = egui::Color32::from_rgb(255, 255, 255);
-        visuals.widgets.active.bg_fill = egui::Color32::from_rgb(37, 99, 235);
-        visuals.widgets.active.bg_stroke =
-            egui::Stroke::new(1.0, egui::Color32::from_rgb(96, 165, 250));
+        visuals.widgets.active.bg_fill = egui::Color32::from_rgb(30, 58, 138);
         visuals.widgets.active.fg_stroke.color = egui::Color32::from_rgb(255, 255, 255);
-        visuals.selection.bg_fill = egui::Color32::from_rgb(47, 107, 255);
-        visuals.selection.stroke = egui::Stroke::new(1.0, egui::Color32::from_rgb(147, 197, 253));
+        visuals.selection.bg_fill = egui::Color32::from_rgb(37, 99, 235);
         visuals.hyperlink_color = egui::Color32::from_rgb(96, 165, 250);
+        visuals.widgets.inactive.rounding = egui::Rounding::same(8.0);
+        visuals.widgets.hovered.rounding = egui::Rounding::same(8.0);
+        visuals.widgets.active.rounding = egui::Rounding::same(8.0);
     }
 
     let mut style = (*ctx.style()).clone();
     style.visuals = visuals;
     style.spacing.item_spacing = egui::vec2(10.0, 8.0);
-    style.spacing.button_padding = egui::vec2(13.0, 7.0);
+    style.spacing.button_padding = egui::vec2(12.0, 6.0);
     ctx.set_style(style);
 }
 
@@ -258,36 +225,35 @@ struct Palette {
 fn palette(light_mode: bool) -> Palette {
     if light_mode {
         Palette {
-            panel_fill: egui::Color32::from_rgb(245, 247, 252),
-            top_fill: egui::Color32::from_rgb(255, 255, 255),
+            panel_fill: egui::Color32::from_rgb(246, 248, 252),
+            top_fill: egui::Color32::from_rgb(245, 249, 255),
             section_fill: egui::Color32::from_rgb(255, 255, 255),
-            border: egui::Color32::from_rgb(218, 226, 239),
-            text: egui::Color32::from_rgb(15, 23, 42),
-            muted: egui::Color32::from_rgb(71, 85, 105),
-            neutral_fill: egui::Color32::from_rgb(232, 238, 249),
-            neutral_text: egui::Color32::from_rgb(30, 41, 59),
-            success_fill: egui::Color32::from_rgb(22, 163, 74),
-            primary_fill: egui::Color32::from_rgb(47, 107, 255),
-            danger_fill: egui::Color32::from_rgb(220, 38, 38),
-            warning_fill: egui::Color32::from_rgb(217, 119, 6),
-            stopped_fill: egui::Color32::from_rgb(100, 116, 139),
+            border: egui::Color32::from_rgb(219, 226, 236),
+            text: egui::Color32::from_rgb(22, 33, 54),
+            muted: egui::Color32::from_rgb(88, 99, 118),
+            neutral_fill: egui::Color32::from_rgb(231, 237, 247),
+            neutral_text: egui::Color32::from_rgb(39, 52, 75),
+            success_fill: egui::Color32::from_rgb(25, 135, 84),
+            primary_fill: egui::Color32::from_rgb(47, 111, 237),
+            danger_fill: egui::Color32::from_rgb(214, 51, 72),
+            warning_fill: egui::Color32::from_rgb(245, 124, 0),
+            stopped_fill: egui::Color32::from_rgb(120, 132, 150),
         }
     } else {
-        // Oryvex Ink Obsidian & Royal Blue Palette
         Palette {
-            panel_fill: egui::Color32::from_rgb(8, 10, 16),
-            top_fill: egui::Color32::from_rgb(11, 16, 28),
-            section_fill: egui::Color32::from_rgb(14, 19, 32),
-            border: egui::Color32::from_rgb(30, 41, 59),
-            text: egui::Color32::from_rgb(241, 245, 249),
-            muted: egui::Color32::from_rgb(148, 163, 184),
-            neutral_fill: egui::Color32::from_rgb(22, 31, 48),
+            panel_fill: egui::Color32::from_rgb(8, 8, 10),
+            top_fill: egui::Color32::from_rgb(5, 8, 14),
+            section_fill: egui::Color32::from_rgb(13, 13, 16),
+            border: egui::Color32::from_rgb(42, 42, 48),
+            text: egui::Color32::from_rgb(244, 246, 251),
+            muted: egui::Color32::from_rgb(152, 162, 179),
+            neutral_fill: egui::Color32::from_rgb(22, 24, 32),
             neutral_text: egui::Color32::from_rgb(226, 232, 240),
-            success_fill: egui::Color32::from_rgb(22, 163, 74),
-            primary_fill: egui::Color32::from_rgb(47, 107, 255),
-            danger_fill: egui::Color32::from_rgb(220, 38, 38),
-            warning_fill: egui::Color32::from_rgb(217, 119, 6),
-            stopped_fill: egui::Color32::from_rgb(51, 65, 85),
+            success_fill: egui::Color32::from_rgb(16, 185, 129),
+            primary_fill: egui::Color32::from_rgb(37, 99, 235),
+            danger_fill: egui::Color32::from_rgb(239, 68, 68),
+            warning_fill: egui::Color32::from_rgb(245, 158, 11),
+            stopped_fill: egui::Color32::from_rgb(51, 56, 68),
         }
     }
 }
@@ -296,8 +262,8 @@ fn section_frame(palette: Palette) -> egui::Frame {
     egui::Frame::group(&egui::Style::default())
         .fill(palette.section_fill)
         .stroke(egui::Stroke::new(1.0, palette.border))
-        .rounding(egui::Rounding::same(10.0))
-        .inner_margin(egui::Margin::same(14.0))
+        .rounding(egui::Rounding::same(14.0))
+        .inner_margin(egui::Margin::same(16.0))
 }
 
 fn section_header(ui: &mut egui::Ui, title: &str, accent: egui::Color32, palette: Palette) {
@@ -376,7 +342,7 @@ impl App {
         let logging_enabled = saved
             .as_ref()
             .map(|state| state.logging_enabled)
-            .unwrap_or(true);
+            .unwrap_or(false);
         log.set_enabled(logging_enabled);
         if logging_enabled {
             if let Some(state) = &saved {
@@ -441,7 +407,7 @@ impl App {
             ip_check_rx: None,
             connection_status: ConnectionStatus::Idle,
             logging_enabled,
-            light_mode: saved.as_ref().map(|state| state.light_mode).unwrap_or(false),
+            light_mode: saved.as_ref().map(|state| state.light_mode).unwrap_or(true),
             scan_timeout_secs: saved
                 .as_ref()
                 .map(|state| state.scan_timeout_secs.clone())
@@ -1060,71 +1026,51 @@ impl eframe::App for App {
             .frame(
                 egui::Frame::default()
                     .fill(palette.top_fill)
-                    .stroke(egui::Stroke::new(1.0, palette.border))
                     .inner_margin(egui::Margin::symmetric(16.0, 12.0)),
             )
             .show(ctx, |ui| {
-                ui.vertical(|ui| {
-                    ui.horizontal(|ui| {
-                        egui::Frame::default()
-                            .fill(palette.primary_fill)
-                            .rounding(egui::Rounding::same(6.0))
-                            .inner_margin(egui::Margin::symmetric(8.0, 3.0))
-                            .show(ui, |ui| {
-                                ui.label(
-                                    egui::RichText::new("ORYVEX")
-                                        .color(egui::Color32::WHITE)
-                                        .strong()
-                                        .size(12.0),
-                                );
-                            });
-                        ui.heading(
-                            egui::RichText::new(format!("Oryvex SNI v{}", env!("CARGO_PKG_VERSION")))
-                                .color(palette.text)
-                                .strong(),
-                        );
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.checkbox(&mut self.light_mode, "Light").changed() {
-                                self.save_state();
-                            }
-                        });
-                    });
-                    ui.add_space(6.0);
-                    ui.horizontal_wrapped(|ui| {
-                        status_pill(
-                            ui,
-                            if self.proxy.is_some() {
-                                "Proxy running"
-                            } else {
-                                "Proxy stopped"
-                            },
-                            if self.proxy.is_some() {
-                                palette.success_fill
-                            } else {
-                                palette.stopped_fill
-                            },
-                        );
-                        status_pill(
-                            ui,
-                            if self.xray.is_some() {
-                                "Xray running"
-                            } else {
-                                "Xray stopped"
-                            },
-                            if self.xray.is_some() {
-                                palette.primary_fill
-                            } else {
-                                palette.stopped_fill
-                            },
-                        );
-                        let (ip_text, ip_fill) = self.connection_status.pill(palette);
-                        status_pill(ui, &ip_text, ip_fill);
-                        ui.separator();
-                        ui.add(
-                            egui::Label::new(
-                                egui::RichText::new(&self.status).color(palette.muted),
-                            )
-                            .wrap(),
+                ui.horizontal_wrapped(|ui| {
+                    ui.heading(
+                        egui::RichText::new(format!("OryvexSNI {}", env!("CARGO_PKG_VERSION")))
+                            .color(palette.text),
+                    );
+                    status_pill(
+                        ui,
+                        if self.proxy.is_some() {
+                            "Proxy running"
+                        } else {
+                            "Proxy stopped"
+                        },
+                        if self.proxy.is_some() {
+                            palette.success_fill
+                        } else {
+                            palette.stopped_fill
+                        },
+                    );
+                    status_pill(
+                        ui,
+                        if self.xray.is_some() {
+                            "Xray running"
+                        } else {
+                            "Xray stopped"
+                        },
+                        if self.xray.is_some() {
+                            palette.primary_fill
+                        } else {
+                            palette.stopped_fill
+                        },
+                    );
+                    let (ip_text, ip_fill) = self.connection_status.pill(palette);
+                    status_pill(ui, &ip_text, ip_fill);
+                    ui.separator();
+                    ui.label(egui::RichText::new(&self.status).color(palette.muted));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.checkbox(&mut self.light_mode, "Light").changed() {
+                            self.save_state();
+                        }
+                        ui.hyperlink_to(
+                            "GitHub repo",
+                            "https://github.com/TernuxPJ/OryvexSNI",
                         );
                     });
                 });
@@ -1153,6 +1099,8 @@ impl eframe::App for App {
             )
             .show(ctx, |ui| {
                 egui::ScrollArea::vertical().show(ui, |ui| {
+                    self.draw_hero_connect(ui, palette);
+                    ui.add_space(12.0);
                     self.draw_import(ui, palette);
                     ui.add_space(10.0);
                     self.draw_config(ui, palette);
@@ -1165,6 +1113,106 @@ impl eframe::App for App {
 }
 
 impl App {
+    fn draw_hero_connect(&mut self, ui: &mut egui::Ui, palette: Palette) {
+        let proxy_up = self.proxy.is_some();
+        let xray_up = self.xray.is_some();
+        let any_up = proxy_up || xray_up;
+        let all_up = proxy_up && xray_up;
+
+        let ring_color = if all_up {
+            palette.success_fill
+        } else if any_up {
+            palette.warning_fill
+        } else {
+            palette.primary_fill
+        };
+
+        let status_label = if all_up {
+            "CONNECTED · SNI + XRAY ACTIVE"
+        } else if proxy_up {
+            "SNI PROXY ACTIVE"
+        } else if xray_up {
+            "XRAY TUNNEL ACTIVE"
+        } else {
+            "READY TO CONNECT"
+        };
+
+        section_frame(palette).show(ui, |ui| {
+            ui.vertical_centered(|ui| {
+                ui.add_space(4.0);
+                status_pill(ui, status_label, ring_color);
+                ui.add_space(12.0);
+
+                let orb_size = egui::vec2(136.0, 136.0);
+                let (rect, response) = ui.allocate_exact_size(orb_size, egui::Sense::click());
+                if response.hovered() {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                }
+                if response.clicked() {
+                    if any_up {
+                        self.stop_all();
+                    } else {
+                        self.start_all_in_one();
+                    }
+                }
+
+                let painter = ui.painter();
+                let center = rect.center();
+                let outer_r = 64.0;
+                let inner_r = 52.0;
+                let glow_alpha = if response.hovered() { 64 } else { 36 };
+                let glow_color = egui::Color32::from_rgba_unmultiplied(
+                    ring_color.r(),
+                    ring_color.g(),
+                    ring_color.b(),
+                    glow_alpha,
+                );
+                painter.circle_filled(center, outer_r, glow_color);
+                painter.circle_stroke(center, inner_r + 5.0, egui::Stroke::new(3.0, ring_color));
+                let disc_fill = if self.light_mode {
+                    egui::Color32::from_rgb(245, 249, 255)
+                } else if any_up {
+                    egui::Color32::from_rgb(10, 26, 22)
+                } else {
+                    egui::Color32::from_rgb(13, 20, 36)
+                };
+                painter.circle_filled(center, inner_r, disc_fill);
+
+                let label = if any_up { "DISCONNECT" } else { "CONNECT" };
+                painter.text(
+                    center,
+                    egui::Align2::CENTER_CENTER,
+                    label,
+                    egui::FontId::proportional(15.0),
+                    if self.light_mode { palette.text } else { egui::Color32::WHITE },
+                );
+
+                ui.add_space(10.0);
+                let sni_text = if self.form.sni.trim().is_empty() {
+                    "Auto SNI"
+                } else {
+                    self.form.sni.trim()
+                };
+                let target_text = if self.form.connect.trim().is_empty() {
+                    "Not set"
+                } else {
+                    self.form.connect.trim()
+                };
+                ui.label(
+                    egui::RichText::new(format!(
+                        "SNI: {}  ·  Target: {}  ·  Listen: {}",
+                        sni_text,
+                        target_text,
+                        self.form.listen.trim()
+                    ))
+                    .color(palette.muted)
+                    .small(),
+                );
+                ui.add_space(4.0);
+            });
+        });
+    }
+
     fn draw_controls(&mut self, ui: &mut egui::Ui, palette: Palette) {
         section_frame(palette).show(ui, |ui| {
             let running = self.proxy.is_some();
@@ -1608,7 +1656,7 @@ fn ui_state_path() -> PathBuf {
 }
 
 fn log_export_path() -> PathBuf {
-    let file_name = format!("oryvex-sni-logs-{}.txt", unix_timestamp_secs());
+    let file_name = format!("sni-spoof-rs-ui-logs-{}.txt", unix_timestamp_secs());
     ui_state_path()
         .parent()
         .map(|dir| dir.join(&file_name))

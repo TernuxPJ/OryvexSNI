@@ -29,7 +29,7 @@ fn main() {
 }
 
 fn print_top_level_help() {
-    eprintln!("Oryvex SNI (sni-spoof-rs) -- High-Speed DPI bypass via fake TLS ClientHello injection");
+    eprintln!("sni-spoof-rs -- DPI bypass via fake TLS ClientHello injection");
     eprintln!();
     eprintln!("USAGE:");
     eprintln!("  sni-spoof-rs [CONFIG]        run as proxy (default: config.json)");
