@@ -182,10 +182,7 @@ if ($en -eq 1 -and (-not $srv -or $srv -match '127\.0\.0\.1|localhost')) {
 
 #[derive(Debug, Clone)]
 enum DownloadEvent {
-    Progress {
-        downloaded: u64,
-        total: Option<u64>,
-    },
+    Progress { downloaded: u64, total: Option<u64> },
     Finished(String),
     Failed(String),
 }
@@ -1449,8 +1446,7 @@ impl eframe::App for App {
                             if ui.checkbox(&mut self.light_mode, "Light").changed() {
                                 self.save_state();
                             }
-                            if !self.app_update_status.is_empty()
-                                && self.available_update.is_none()
+                            if !self.app_update_status.is_empty() && self.available_update.is_none()
                             {
                                 ui.label(
                                     egui::RichText::new(&self.app_update_status)
