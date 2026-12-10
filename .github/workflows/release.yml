@@ -271,10 +271,45 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/download-artifact@v4
+      - name: Download Linux amd64 artifact
+        uses: actions/download-artifact@v4
         with:
+          name: sni-spoof-rs-linux-amd64
           path: dist
-          merge-multiple: true
+
+      - name: Download Linux amd64 musl artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: sni-spoof-rs-linux-amd64-musl
+          path: dist
+
+      - name: Download Linux arm64 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: sni-spoof-rs-linux-arm64
+          path: dist
+
+      - name: Download Windows amd64 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: sni-spoof-rs-windows-amd64
+          path: dist
+
+      - name: Download Android APKs artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: OryvexSNI-android
+          path: dist
+
+      - name: Verify all release artifacts are present
+        run: |
+          set -euo pipefail
+          ls -lh dist/
+          test -f dist/sni-spoof-rs-linux-amd64
+          test -f dist/sni-spoof-rs-linux-amd64-musl
+          test -f dist/sni-spoof-rs-linux-arm64
+          test -f dist/sni-spoof-rs-windows-amd64.zip
+          ls dist/OryvexSNI-android-*.apk
 
       - name: Release
         uses: softprops/action-gh-release@v2
