@@ -178,7 +178,9 @@ jobs:
         if: matrix.target == 'x86_64-pc-windows-gnu'
         shell: pwsh
         run: |
-          $gcc = "${{ steps.msys2.outputs.msys2-location }}\mingw64\bin\gcc.exe" -replace '\\','/'
+          $mingwBin = "${{ steps.msys2.outputs.msys2-location }}\mingw64\bin"
+          $mingwBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          $gcc = "$mingwBin\gcc.exe" -replace '\\','/'
           New-Item -ItemType Directory -Force -Path $env:USERPROFILE/.cargo | Out-Null
           Add-Content -Path $env:USERPROFILE/.cargo/config.toml -Value '[target.x86_64-pc-windows-gnu]'
           Add-Content -Path $env:USERPROFILE/.cargo/config.toml -Value "linker = '$gcc'"
