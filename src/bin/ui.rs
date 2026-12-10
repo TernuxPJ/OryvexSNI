@@ -1068,10 +1068,7 @@ impl eframe::App for App {
                         if ui.checkbox(&mut self.light_mode, "Light").changed() {
                             self.save_state();
                         }
-                        ui.hyperlink_to(
-                            "GitHub repo",
-                            "https://github.com/TernuxPJ/OryvexSNI",
-                        );
+                        ui.hyperlink_to("GitHub repo", "https://github.com/TernuxPJ/OryvexSNI");
                     });
                 });
             });
@@ -1184,7 +1181,11 @@ impl App {
                     egui::Align2::CENTER_CENTER,
                     label,
                     egui::FontId::proportional(15.0),
-                    if self.light_mode { palette.text } else { egui::Color32::WHITE },
+                    if self.light_mode {
+                        palette.text
+                    } else {
+                        egui::Color32::WHITE
+                    },
                 );
 
                 ui.add_space(10.0);
