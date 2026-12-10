@@ -1,34 +1,52 @@
 package com.oryvex.oryvexsni
 
+import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
-import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import java.net.InetSocketAddress
+import javax.net.ssl.SNIHostName
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
 
 class MainActivity : AppCompatActivity() {
+    companion object {
+        private const val VPN_REQ_CODE = 7702
+    }
+
     private val bgCol = 0xFF08080A.toInt()
     private val cardCol = 0xFF0D0D10.toInt()
     private val borderCol = 0xFF1E293B.toInt()
     private val royalBlue = 0xFF2563EB.toInt()
     private val emerald = 0xFF10B981.toInt()
+    private val amber = 0xFFF59E0B.toInt()
     private val textMain = 0xFFF8FAFC.toInt()
     private val textMuted = 0xFF94A3B8.toInt()
 
     private lateinit var logView: TextView
-    private val logLines = ArrayDeque<String>()
+    private lateinit var orb: Button
+    private lateinit var statusText: TextView
+    private lateinit var linkInput: EditText
+    private lateinit var sniInput: EditText
+    private lateinit var fragLenInput: EditText
+    private lateinit var fragIntInput: EditText
+
+    private val logListener: (String) -> Unit = {
+        runOnUiThread { logView.text = LogBus.snapshot() }
+    }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
@@ -60,10 +78,33 @@ class MainActivity : AppCompatActivity() {
             if (bold) setTypeface(null, Typeface.BOLD)
         }
 
-    private fun appendLog(line: String) {
-        logLines.addLast(line)
-        while (logLines.size > 60) logLines.removeFirst()
-        logView.text = logLines.joinToString("\n")
+    private fun field(initial: String, hintTxt: String) = EditText(this).apply {
+        setText(initial)
+        hint = hintTxt
+        setTextColor(textMain)
+        setHintTextColor(textMuted)
+        background = cardBg(0xFF141820.toInt(), borderCol, 10)
+        setPadding(dp(12), dp(10), dp(12), dp(10))
+    }
+
+    private fun renderVpnState(st: String, summary: String) {
+        when (st) {
+            "connected" -> {
+                orb.text = "DISCONNECT"
+                orb.background = orbBg(emerald, 0xFF34D399.toInt())
+                statusText.text = summary.ifEmpty { "Connected (VPN Active)" }
+            }
+            "connecting" -> {
+                orb.text = "CANCEL"
+                orb.background = orbBg(amber, 0xFFFBBF24.toInt())
+                statusText.text = summary.ifEmpty { "Connecting..." }
+            }
+            else -> {
+                orb.text = "CONNECT"
+                orb.background = orbBg(royalBlue, 0xFF60A5FA.toInt())
+                statusText.text = summary.ifEmpty { "Ready · Android ${Build.VERSION.RELEASE}" }
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -81,7 +122,6 @@ class MainActivity : AppCompatActivity() {
         }
         scroll.addView(root)
 
-        // Header
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -90,7 +130,7 @@ class MainActivity : AppCompatActivity() {
             background = cardBg(royalBlue, royalBlue, 6)
             setPadding(dp(8), dp(3), dp(8), dp(3))
         }
-        val title = label("  OryvexSNI v$versionName", textMain, 19f, true)
+        val title = label("  OryvexSNI v$versionName", textMain, 18f, true)
         val checkBtn = Button(this).apply {
             text = "Updates"
             isAllCaps = false
@@ -103,7 +143,6 @@ class MainActivity : AppCompatActivity() {
         header.addView(checkBtn)
         root.addView(header, lpMatch(0, 0, 0, dp(10)))
 
-        // Update banner (hidden until newer release is detected)
         val updateBanner = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -122,96 +161,99 @@ class MainActivity : AppCompatActivity() {
         updateBanner.addView(updateAction)
         root.addView(updateBanner, lpMatch(0, 0, 0, dp(12)))
 
-        // Hero Connect Orb Card
         val heroCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             background = cardBg(cardCol, borderCol, 16)
             setPadding(dp(16), dp(22), dp(16), dp(22))
         }
-        var connected = OryvexService.isRunning
-        val statusText = label(if (connected) "Connected" else "Ready to connect · Android ${Build.VERSION.RELEASE}", textMuted, 13f).apply {
+        statusText = label("Ready · Android ${Build.VERSION.RELEASE}", textMuted, 13f).apply {
             gravity = Gravity.CENTER
         }
-        val orb = Button(this).apply {
-            text = if (connected) "DISCONNECT" else "CONNECT"
+        orb = Button(this).apply {
+            text = "CONNECT"
             isAllCaps = true
             textSize = 15f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            background = orbBg(if (connected) emerald else royalBlue, if (connected) 0xFF34D399.toInt() else 0xFF60A5FA.toInt())
+            background = orbBg(royalBlue, 0xFF60A5FA.toInt())
         }
-        heroCard.addView(orb, LinearLayout.LayoutParams(dp(148), dp(148)))
+        heroCard.addView(orb, LinearLayout.LayoutParams(dp(150), dp(150)))
         heroCard.addView(statusText, lpMatch(0, dp(14), 0, 0))
         root.addView(heroCard, lpMatch(0, 0, 0, dp(14)))
 
-        // Settings Card
         val settingsCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = cardBg(cardCol, borderCol, 14)
             setPadding(dp(14), dp(14), dp(14), dp(14))
         }
-        
-        val targetInput = EditText(this).apply {
-            setText("1.1.1.1:443")
-            hint = "Target host:port"
-            setTextColor(textMain)
-            setHintTextColor(textMuted)
-            background = cardBg(0xFF141820.toInt(), borderCol, 10)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-        }
-        val sniInput = EditText(this).apply {
-            setText("chatgpt.com")
-            hint = "Fake SNI domain"
-            setTextColor(textMain)
-            setHintTextColor(textMuted)
-            background = cardBg(0xFF141820.toInt(), borderCol, 10)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-        }
+        linkInput = field("", "Optional vless:// or trojan:// link (blank = Direct TLS Fragment VPN)")
+        sniInput = field("chatgpt.com", "SNI Override / Scan Target")
+        fragLenInput = field("10-30", "Fragment Size (e.g. 10-30)")
+        fragIntInput = field("10-20", "Fragment Interval ms (e.g. 10-20)")
+
         val scanBtn = Button(this).apply {
-            text = "Scan Clean SNIs (TLS Probe)"
+            text = "Scan Clean SNIs & Auto-Apply Fastest"
             isAllCaps = false
             setTextColor(Color.WHITE)
             background = cardBg(royalBlue, royalBlue, 10)
             setOnClickListener {
-                val target = targetInput.text.toString().trim().ifEmpty { "1.1.1.1:443" }
-                val candidates = listOf("chatgpt.com", "speed.cloudflare.com", "www.cloudflare.com", "cdn.jsdelivr.net", "github.com")
-                appendLog("[scan] Probing ${candidates.size} SNI domains against $target...")
+                val candidates = listOf(
+                    "chatgpt.com",
+                    "speed.cloudflare.com",
+                    "www.cloudflare.com",
+                    "cdn.jsdelivr.net",
+                    "github.com",
+                    "www.microsoft.com"
+                )
+                LogBus.post("[scan] Probing ${candidates.size} clean SNI domains...")
                 Thread {
-                    val host = target.substringBefore(":")
-                    val port = target.substringAfter(":", "443").toIntOrNull() ?: 443
+                    var bestHost: String? = null
+                    var bestRtt = Long.MAX_VALUE
                     for (cand in candidates) {
                         val t0 = System.currentTimeMillis()
                         val res = runCatching {
-                            val factory = javax.net.ssl.SSLSocketFactory.getDefault() as javax.net.ssl.SSLSocketFactory
-                            val sock = factory.createSocket() as javax.net.ssl.SSLSocket
-                            sock.connect(java.net.InetSocketAddress(host, port), 3500)
+                            val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
+                            val sock = factory.createSocket() as SSLSocket
+                            sock.connect(InetSocketAddress("1.1.1.1", 443), 3500)
                             sock.soTimeout = 3500
                             val params = sock.sslParameters
-                            params.serverNames = listOf(javax.net.ssl.SNIHostName(cand))
+                            params.serverNames = listOf(SNIHostName(cand))
                             sock.sslParameters = params
                             sock.startHandshake()
                             sock.close()
                             System.currentTimeMillis() - t0
                         }
-                        runOnUiThread {
-                            res.onSuccess { rtt -> appendLog("[scan] OK  $cand  (${rtt} ms)") }
-                                .onFailure { e -> appendLog("[scan] ERR $cand  (${e.javaClass.simpleName})") }
+                        res.onSuccess { rtt ->
+                            LogBus.post("[scan] OK  $cand  (${rtt} ms)")
+                            if (rtt < bestRtt) {
+                                bestRtt = rtt
+                                bestHost = cand
+                            }
+                        }.onFailure { e ->
+                            LogBus.post("[scan] ERR $cand  (${e.javaClass.simpleName})")
                         }
+                    }
+                    bestHost?.let { winner ->
+                        runOnUiThread { sniInput.setText(winner) }
+                        LogBus.post("[scan] Fastest SNI selected: $winner (${bestRtt} ms)")
                     }
                 }.start()
             }
         }
-        settingsCard.addView(label("Target Endpoint (host:port)", textMuted, 12f))
-        settingsCard.addView(targetInput, lpMatch(0, dp(4), 0, dp(10)))
-        settingsCard.addView(label("Fake SNI Domain", textMuted, 12f))
-        settingsCard.addView(sniInput, lpMatch(0, dp(4), 0, dp(12)))
-        settingsCard.addView(scanBtn, lpMatch(0, 0, 0, 0))
-        val routeSummaryProvider = { "SNI: ${sniInput.text.toString().trim().ifEmpty { "chatgpt.com" }} -> ${targetInput.text.toString().trim()}" }
 
+        settingsCard.addView(label("Xray Share Link (Optional)", textMuted, 12f))
+        settingsCard.addView(linkInput, lpMatch(0, dp(4), 0, dp(10)))
+        settingsCard.addView(label("Fake / Override SNI Domain", textMuted, 12f))
+        settingsCard.addView(sniInput, lpMatch(0, dp(4), 0, dp(10)))
+        settingsCard.addView(label("TLS ClientHello Fragment (Size / Interval ms)", textMuted, 12f))
+        val fragRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fragRow.addView(fragLenInput, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, 0, dp(6), 0) })
+        fragRow.addView(fragIntInput, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(6), 0, 0, 0) })
+        settingsCard.addView(fragRow, lpMatch(0, dp(4), 0, dp(12)))
+        settingsCard.addView(scanBtn, lpMatch(0, 0, 0, 0))
         root.addView(settingsCard, lpMatch(0, 0, 0, dp(14)))
 
-        // Live Logs Card
         val logsCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = cardBg(cardCol, borderCol, 14)
@@ -222,32 +264,35 @@ class MainActivity : AppCompatActivity() {
             setTextColor(textMuted)
             textSize = 11f
             typeface = Typeface.MONOSPACE
+            text = LogBus.snapshot()
         }
         logsCard.addView(logView, lpMatch(0, 0, 0, 0))
         root.addView(logsCard, lpMatch(0, 0, 0, 0))
 
-        appendLog("[init] OryvexSNI v$versionName (TLS/SNI Proxy & Scanner) · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+        LogBus.addListener(logListener)
+        OryvexVpnService.stateListener = { st, sum -> runOnUiThread { renderVpnState(st, sum) } }
+        renderVpnState(OryvexVpnService.state, OryvexVpnService.activeSummary)
+
+        if (LogBus.snapshot().isEmpty()) {
+            LogBus.post("[init] OryvexSNI v$versionName · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+        }
 
         orb.setOnClickListener {
-            connected = !connected
-            val summary = routeSummaryProvider()
-            if (connected) {
-                OryvexService.start(this, summary)
-                orb.text = "DISCONNECT"
-                orb.background = orbBg(emerald, 0xFF34D399.toInt())
-                statusText.text = "Connected · $summary"
-                appendLog("[tunnel] Started foreground service ($summary)")
+            if (OryvexVpnService.state == "disconnected") {
+                val prep = VpnService.prepare(this)
+                if (prep != null) {
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(prep, VPN_REQ_CODE)
+                } else {
+                    launchVpn()
+                }
             } else {
-                OryvexService.stop(this)
-                orb.text = "CONNECT"
-                orb.background = orbBg(royalBlue, 0xFF60A5FA.toInt())
-                statusText.text = "Disconnected"
-                appendLog("[tunnel] Stopped service")
+                OryvexVpnService.stop(this)
             }
         }
 
         fun runUpdateCheck(manual: Boolean) {
-            if (manual) appendLog("[updater] Checking GitHub releases for TernuxPJ/OryvexSNI...")
+            if (manual) LogBus.post("[updater] Checking GitHub releases for TernuxPJ/OryvexSNI...")
             Thread {
                 val res = UpdateChecker.check(versionName)
                 runOnUiThread {
@@ -256,23 +301,49 @@ class MainActivity : AppCompatActivity() {
                             updateLabel.text = "New version v${upd.version} available"
                             updateBanner.visibility = View.VISIBLE
                             updateAction.setOnClickListener {
-                                val url = upd.apkUrl ?: upd.pageUrl
-                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(upd.apkUrl ?: upd.pageUrl)))
                             }
-                            appendLog("[updater] Update available: v${upd.version}")
+                            LogBus.post("[updater] Update available: v${upd.version}")
                         } else if (manual) {
-                            appendLog("[updater] Up to date (v$versionName)")
+                            LogBus.post("[updater] Up to date (v$versionName)")
                         }
                     }.onFailure { err ->
-                        if (manual) appendLog("[updater] Check failed: ${err.message}")
+                        if (manual) LogBus.post("[updater] Check failed: ${err.message}")
                     }
                 }
             }.start()
         }
-
         checkBtn.setOnClickListener { runUpdateCheck(true) }
         runUpdateCheck(false)
 
         setContentView(scroll)
+    }
+
+    private fun launchVpn() {
+        OryvexVpnService.start(
+            this,
+            linkInput.text.toString(),
+            sniInput.text.toString(),
+            fragLenInput.text.toString(),
+            fragIntInput.text.toString()
+        )
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == VPN_REQ_CODE) {
+            if (resultCode == Activity.RESULT_OK) {
+                launchVpn()
+            } else {
+                LogBus.post("[vpn] VPN permission denied by user.")
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        LogBus.removeListener(logListener)
+        OryvexVpnService.stateListener = null
+        super.onDestroy()
     }
 }

@@ -66,7 +66,7 @@ Name: "{autodesktop}\OryvexSNI"; Filename: "{app}\sni-spoof-rs-ui.exe"; IconFile
 
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command ""try {{ Add-MpPreference -ExclusionPath '{app}' -ErrorAction SilentlyContinue }} catch {{}}"""; Flags: runhidden waituntilterminated; Tasks: defenderexcl
-Filename: "{app}\sni-spoof-rs-ui.exe"; Description: "Launch OryvexSNI"; Flags: nowait postinstall skipifsilent shellexec
+Filename: "{app}\sni-spoof-rs-ui.exe"; Description: "Launch OryvexSNI"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 Filename: "taskkill.exe"; Parameters: "/F /IM sni-spoof-rs-ui.exe /IM sni-spoof-rs.exe /IM xray.exe"; Flags: runhidden; RunOnceId: "KillOryvexSNIOnUninstall"
