@@ -128,24 +128,30 @@ jobs:
             tar -C "${bundle_dir}" -czf dist/${{ matrix.ui_name }}-bundle.tar.gz .
           fi
 
-      - name: Package (windows)
+      - name: Package Portable ZIP + Inno Setup Installer (windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist/${{ matrix.name }}
-          Copy-Item target/${{ matrix.target }}/release/sni-spoof-rs.exe dist/${{ matrix.name }}/
-          Copy-Item target/${{ matrix.target }}/release/sni-spoof-rs-ui.exe dist/${{ matrix.name }}/
+          $ErrorActionPreference = "Stop"
+          $rawTag = "${{ github.ref_name }}"
+          $ver = $rawTag.TrimStart("v")
+          if ($ver -notmatch '^\d+\.\d+\.\d+') { $ver = "1.0.0" }
+          $stage = "stage/${{ matrix.name }}"
+          New-Item -ItemType Directory -Force -Path $stage, "dist" | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/sni-spoof-rs.exe" "$stage/"
+          Copy-Item "target/${{ matrix.target }}/release/sni-spoof-rs-ui.exe" "$stage/"
+          Copy-Item "README.md", "LICENSE" "$stage/"
           $sysFile = Get-ChildItem -Recurse -Path target -Filter "WinDivert64.sys" | Select-Object -First 1
           $dllFile = Get-ChildItem -Recurse -Path target -Filter "WinDivert.dll" | Select-Object -First 1
           if ($sysFile -and $dllFile) {
-            Copy-Item $sysFile.FullName dist/${{ matrix.name }}/
-            Copy-Item $dllFile.FullName dist/${{ matrix.name }}/
+            Copy-Item $sysFile.FullName "$stage/"
+            Copy-Item $dllFile.FullName "$stage/"
           } else {
             Write-Host "WinDivert files not found in build output, downloading from WinDivert release"
             Invoke-WebRequest -Uri "https://github.com/basil00/Divert/releases/download/v2.2.2/WinDivert-2.2.2-A.zip" -OutFile windivert.zip
-            Expand-Archive windivert.zip -DestinationPath windivert-extracted
-            Copy-Item windivert-extracted/WinDivert-2.2.2-A/x64/WinDivert.dll dist/${{ matrix.name }}/
-            Copy-Item windivert-extracted/WinDivert-2.2.2-A/x64/WinDivert64.sys dist/${{ matrix.name }}/
+            Expand-Archive windivert.zip -DestinationPath windivert-extracted -Force
+            Copy-Item windivert-extracted/WinDivert-2.2.2-A/x64/WinDivert.dll "$stage/"
+            Copy-Item windivert-extracted/WinDivert-2.2.2-A/x64/WinDivert64.sys "$stage/"
           }
           Invoke-WebRequest -Uri "https://github.com/XTLS/Xray-core/releases/latest/download/${{ matrix.xray_asset }}" -OutFile xray.zip
           Expand-Archive xray.zip -DestinationPath xray-extracted -Force
@@ -153,19 +159,80 @@ jobs:
           if (-not $xrayFile) {
             throw "xray.exe not found in Xray archive"
           }
-          Copy-Item $xrayFile.FullName dist/${{ matrix.name }}/
+          Copy-Item $xrayFile.FullName "$stage/"
           Invoke-WebRequest -Uri "https://www.wintun.net/builds/wintun-0.14.1.zip" -OutFile wintun.zip
           Expand-Archive wintun.zip -DestinationPath wintun-extracted -Force
-          Copy-Item wintun-extracted/wintun/bin/amd64/wintun.dll dist/${{ matrix.name }}/
-          Compress-Archive -Path dist/${{ matrix.name }}/* -DestinationPath dist/${{ matrix.name }}.zip
+          Copy-Item wintun-extracted/wintun/bin/amd64/wintun.dll "$stage/"
+          Compress-Archive -Path "$stage/*" -DestinationPath "dist/${{ matrix.name }}.zip" -Force
+
+          $iscc = Get-Command iscc.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+          if (-not $iscc) {
+            foreach ($c in @("C:\Program Files (x86)\Inno Setup 6\ISCC.exe", "C:\Program Files\Inno Setup 6\ISCC.exe")) {
+              if (Test-Path $c) { $iscc = $c; break }
+            }
+          }
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          & $iscc `
+            "/DVERSION=$ver" `
+            "/DSOURCE_DIR=$(Resolve-Path $stage)" `
+            "/DOUT_DIR=$(Resolve-Path dist)" `
+            "/DOUT_BASE=OryvexSNI-Setup-$ver-x64" `
+            "installer\windows\OryvexSNI.iss"
 
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}
           path: dist/*
 
+  build-android:
+    name: Build Android 7+/8+ Universal APKs
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Generate Release Signing Keystore
+        run: |
+          keytool -genkeypair -v             -keystore android/app/oryvex-release.jks             -alias oryvex             -keyalg RSA -keysize 2048 -validity 10000             -storepass oryvex-android-release             -keypass oryvex-android-release             -dname "CN=Oryvex, OU=Mobile, O=Oryvex, L=Global, S=NA, C=US"
+
+      - name: Build Android Universal + ABI APKs (API 24+ / Android 7+ & 8+)
+        env:
+          RAW_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          REL_VER="${RAW_TAG#v}"
+          [[ "$REL_VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || REL_VER="1.0.0"
+          VER_CODE=$(REL_VER="$REL_VER" python3 -c '
+          import os, re
+          m = re.match(r"(\d+)\.(\d+)\.(\d+)", os.environ["REL_VER"])
+          print(int(m.group(1))*10000 + int(m.group(2))*100 + int(m.group(3)) if m else 10000)
+          ')
+          gradle -p android assembleRelease             -PappVersionName="$REL_VER"             -PappVersionCode="$VER_CODE"             --no-daemon
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-universal-release.apk dist/OryvexSNI-android-universal.apk
+          cp android/app/build/outputs/apk/release/app-arm64-v8a-release.apk dist/OryvexSNI-android-arm64-v8a.apk
+          cp android/app/build/outputs/apk/release/app-armeabi-v7a-release.apk dist/OryvexSNI-android-armeabi-v7a.apk
+          ls -lh dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OryvexSNI-android
+          path: dist/*.apk
+          if-no-files-found: error
+
   release:
-    needs: build
+    needs: [build, build-android]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -189,12 +256,15 @@ jobs:
           body: |
             ## What's New in OryvexSNI ${{ github.ref_name }}
 
-            ### UI & Design Overhaul (OryvexVPN Style)
+            ### UI & Installer Overhaul (OryvexVPN Style)
             - **Ink Obsidian & Royal Blue Theme:** Replaced the legacy red dark palette with OryvexVPN's `#08080A` Ink Obsidian canvas, `#0D0D10` matte cards, `#2563EB` Royal Blue primary accent, and `#10B981` Emerald active status indicators (dark mode enabled by default).
             - **Hero Connect Orb:** Added a centered circular **Connect / Disconnect** orb button with live status ring, active SNI & target summary, and one-click All-in-One (`SNI Proxy + Xray`) control.
+            - **Modern Windows Installer (Inno Setup 6):** Added `OryvexSNI-Setup-*-x64.exe` with branded Ink Obsidian & Royal Blue wizard banner, icon, shortcuts, and optional Windows Defender exclusion.
 
             ### Downloads
-            - **Windows (x64):** `sni-spoof-rs-windows-amd64.zip` (includes `sni-spoof-rs-ui.exe`, `sni-spoof-rs.exe`, `xray.exe`, and `wintun.dll`)
+            - **Windows (x64) Installer:** `OryvexSNI-Setup-*-x64.exe`
+            - **Windows (x64) Portable:** `sni-spoof-rs-windows-amd64.zip` (includes `sni-spoof-rs-ui.exe`, `sni-spoof-rs.exe`, `xray.exe`, `WinDivert`, and `wintun.dll`)
+            - **Android (7.0+ & 8.0+ Universal):** `OryvexSNI-android-universal.apk` (plus `arm64-v8a` and `armeabi-v7a` splits)
             - **Linux / macOS:** CLI & UI bundles (`.tar.gz` and standalone binaries)
 
       - name: Commit binaries to releases/ folder

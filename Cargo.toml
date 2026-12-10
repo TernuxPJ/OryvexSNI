@@ -18,7 +18,7 @@ required-features = ["ui"]
 
 [features]
 default = []
-ui = ["dep:eframe"]
+ui = ["dep:eframe", "dep:ureq"]
 
 [dependencies]
 tokio = { version = "1", features = ["full"] }
@@ -39,6 +39,7 @@ eframe = { version = "0.28", default-features = false, features = [
     "wgpu",
     "accesskit",
 ], optional = true }
+ureq = { version = "2", features = ["json"], optional = true }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
@@ -46,6 +47,9 @@ nix = { version = "0.29", features = ["net", "ioctl"] }
 
 [target.'cfg(windows)'.dependencies]
 windivert = { version = "0.7.0-beta", features = ["static"] }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
 
 [profile.release.package.windivert-sys]
 opt-level = 0

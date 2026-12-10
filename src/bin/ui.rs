@@ -24,6 +24,147 @@ const RESULT_MAX: usize = 800;
 const STATE_FILE: &str = "sni-spoof-rs-ui-state.json";
 #[cfg(windows)]
 const WINTUN_URL: &str = "https://www.wintun.net/builds/wintun-0.14.1.zip";
+const ORYVEXSNI_ICON_RGBA: &[u8] = include_bytes!("../../branding/oryvexsni-icon-64.rgba");
+const RELEASES_API: &str = "https://api.github.com/repos/TernuxPJ/OryvexSNI/releases/latest";
+
+fn load_window_icon() -> Arc<egui::IconData> {
+    Arc::new(egui::IconData {
+        rgba: ORYVEXSNI_ICON_RGBA.to_vec(),
+        width: 64,
+        height: 64,
+    })
+}
+
+#[derive(Clone, Debug)]
+struct ReleaseUpdate {
+    version: String,
+    page_url: String,
+    installer_url: Option<String>,
+    installer_name: Option<String>,
+}
+
+enum UpdateMsg {
+    UpToDate(String),
+    Available(ReleaseUpdate),
+    Error(String),
+}
+
+fn parse_semver(raw: &str) -> Option<(u64, u64, u64)> {
+    let cleaned = raw.trim().trim_start_matches(['v', 'V']);
+    let core = cleaned.split('-').next().unwrap_or(cleaned);
+    let mut parts = core.split('.');
+    let major = parts.next()?.parse::<u64>().ok()?;
+    let minor = parts.next().unwrap_or("0").parse::<u64>().ok()?;
+    let patch = parts.next().unwrap_or("0").parse::<u64>().ok()?;
+    Some((major, minor, patch))
+}
+
+fn check_latest_release(current_version: &str) -> UpdateMsg {
+    let agent = ureq::AgentBuilder::new()
+        .timeout(Duration::from_secs(12))
+        .build();
+    let resp = match agent
+        .get(RELEASES_API)
+        .set("User-Agent", &format!("OryvexSNI/{current_version}"))
+        .set("Accept", "application/vnd.github+json")
+        .call()
+    {
+        Ok(r) => r,
+        Err(e) => return UpdateMsg::Error(format!("Update check failed: {e}")),
+    };
+    let json: Value = match resp.into_json() {
+        Ok(v) => v,
+        Err(e) => return UpdateMsg::Error(format!("Invalid release payload: {e}")),
+    };
+    if json.get("draft").and_then(Value::as_bool).unwrap_or(false)
+        || json
+            .get("prerelease")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    {
+        return UpdateMsg::UpToDate(current_version.to_string());
+    }
+    let tag = match json.get("tag_name").and_then(Value::as_str) {
+        Some(t) => t.trim(),
+        None => return UpdateMsg::Error("Missing tag_name in release".to_string()),
+    };
+    let latest_ver = tag.trim_start_matches(['v', 'V']).to_string();
+    let page_url = json
+        .get("html_url")
+        .and_then(Value::as_str)
+        .unwrap_or("https://github.com/TernuxPJ/OryvexSNI/releases/latest")
+        .to_string();
+    let (mut installer_url, mut installer_name) = (None, None);
+    if let Some(assets) = json.get("assets").and_then(Value::as_array) {
+        for asset in assets {
+            let name = asset.get("name").and_then(Value::as_str).unwrap_or("");
+            let dl = asset
+                .get("browser_download_url")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            if cfg!(target_os = "windows")
+                && name.contains("Setup")
+                && name.ends_with(".exe")
+                && dl.starts_with("https://github.com/TernuxPJ/OryvexSNI/releases/download/")
+            {
+                installer_url = Some(dl.to_string());
+                installer_name = Some(name.to_string());
+                break;
+            }
+        }
+    }
+    let is_newer = match (parse_semver(current_version), parse_semver(&latest_ver)) {
+        (Some(cur), Some(lat)) => lat > cur,
+        _ => latest_ver != current_version,
+    };
+    if is_newer {
+        UpdateMsg::Available(ReleaseUpdate {
+            version: latest_ver,
+            page_url,
+            installer_url,
+            installer_name,
+        })
+    } else {
+        UpdateMsg::UpToDate(latest_ver)
+    }
+}
+
+fn open_external_url(url: &str) {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = Command::new("cmd").args(["/C", "start", "", url]).spawn();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = Command::new("open").arg(url).spawn();
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let _ = Command::new("xdg-open").arg(url).spawn();
+    }
+}
+
+fn download_and_launch_installer(url: &str, filename: &str) -> Result<String, String> {
+    let agent = ureq::AgentBuilder::new()
+        .timeout(Duration::from_secs(120))
+        .build();
+    let resp = agent
+        .get(url)
+        .set("User-Agent", "OryvexSNI-Updater")
+        .call()
+        .map_err(|e| format!("Download failed: {e}"))?;
+    let mut bytes = Vec::new();
+    resp.into_reader()
+        .take(250 * 1024 * 1024)
+        .read_to_end(&mut bytes)
+        .map_err(|e| format!("Read failed: {e}"))?;
+    let target_path = std::env::temp_dir().join(filename);
+    std::fs::write(&target_path, &bytes).map_err(|e| format!("Write failed: {e}"))?;
+    Command::new(&target_path)
+        .spawn()
+        .map_err(|e| format!("Failed to launch installer: {e}"))?;
+    Ok(target_path.display().to_string())
+}
 
 fn main() -> eframe::Result<()> {
     if std::env::args()
@@ -44,6 +185,7 @@ fn main() -> eframe::Result<()> {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([980.0, 860.0])
             .with_min_inner_size([720.0, 620.0])
+            .with_icon(load_window_icon())
             .with_title(format!("OryvexSNI {}", env!("CARGO_PKG_VERSION"))),
         renderer: eframe::Renderer::Glow,
         ..Default::default()
@@ -57,7 +199,9 @@ fn main() -> eframe::Result<()> {
                 .map(|state| state.light_mode)
                 .unwrap_or(false);
             apply_theme(&cc.egui_ctx, initial_light_mode);
-            Ok(Box::new(App::new(log)))
+            let mut app = App::new(log);
+            app.start_app_update_check(false);
+            Ok(Box::new(app))
         }),
     )
 }
@@ -334,6 +478,10 @@ struct App {
     scan_results: Vec<ProbeResult>,
     saved_log_revision: u64,
     last_auto_save: Instant,
+    app_update_rx: Option<Receiver<UpdateMsg>>,
+    app_dl_rx: Option<Receiver<Result<String, String>>>,
+    available_update: Option<ReleaseUpdate>,
+    app_update_status: String,
 }
 
 impl App {
@@ -407,7 +555,7 @@ impl App {
             ip_check_rx: None,
             connection_status: ConnectionStatus::Idle,
             logging_enabled,
-            light_mode: saved.as_ref().map(|state| state.light_mode).unwrap_or(true),
+            light_mode: saved.as_ref().map(|state| state.light_mode).unwrap_or(false),
             scan_timeout_secs: saved
                 .as_ref()
                 .map(|state| state.scan_timeout_secs.clone())
@@ -426,6 +574,10 @@ impl App {
             scan_results: Vec::new(),
             saved_log_revision,
             last_auto_save: Instant::now(),
+            app_update_rx: None,
+            app_dl_rx: None,
+            available_update: None,
+            app_update_status: String::new(),
         }
     }
 
@@ -1001,6 +1153,85 @@ impl Drop for App {
     }
 }
 
+impl App {
+    fn start_app_update_check(&mut self, manual: bool) {
+        if self.app_update_rx.is_some() {
+            return;
+        }
+        if manual {
+            self.app_update_status = "Checking for updates...".to_string();
+            self.log
+                .push("Checking GitHub releases for OryvexSNI updates...");
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.app_update_rx = Some(rx);
+        let cur = env!("CARGO_PKG_VERSION").to_string();
+        std::thread::spawn(move || {
+            let _ = tx.send(check_latest_release(&cur));
+        });
+    }
+
+    fn trigger_install_update(&mut self, upd: ReleaseUpdate) {
+        if let (Some(url), Some(name)) = (upd.installer_url.clone(), upd.installer_name.clone()) {
+            if self.app_dl_rx.is_some() {
+                return;
+            }
+            self.app_update_status = format!("Downloading {name}...");
+            self.log.push(format!("Downloading installer {name}..."));
+            let (tx, rx) = std::sync::mpsc::channel();
+            self.app_dl_rx = Some(rx);
+            std::thread::spawn(move || {
+                let _ = tx.send(download_and_launch_installer(&url, &name));
+            });
+        } else {
+            open_external_url(&upd.page_url);
+        }
+    }
+
+    fn poll_app_update(&mut self) {
+        if let Some(rx) = &self.app_update_rx {
+            if let Ok(msg) = rx.try_recv() {
+                self.app_update_rx = None;
+                match msg {
+                    UpdateMsg::Available(upd) => {
+                        self.app_update_status = format!("Update v{} available", upd.version);
+                        self.log
+                            .push(format!("New OryvexSNI release available: v{}", upd.version));
+                        self.available_update = Some(upd);
+                    }
+                    UpdateMsg::UpToDate(v) => {
+                        if !self.app_update_status.is_empty() {
+                            self.app_update_status = format!("Up to date (v{v})");
+                        }
+                        self.available_update = None;
+                    }
+                    UpdateMsg::Error(e) => {
+                        if !self.app_update_status.is_empty() {
+                            self.app_update_status = "Update check failed".to_string();
+                        }
+                        self.log.push(e);
+                    }
+                }
+            }
+        }
+        if let Some(rx) = &self.app_dl_rx {
+            if let Ok(res) = rx.try_recv() {
+                self.app_dl_rx = None;
+                match res {
+                    Ok(path) => {
+                        self.app_update_status = "Installer launched".to_string();
+                        self.log.push(format!("Launched installer: {path}"));
+                    }
+                    Err(e) => {
+                        self.app_update_status = "Download failed".to_string();
+                        self.log.push(e);
+                    }
+                }
+            }
+        }
+    }
+}
+
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.clamp_selected_import();
@@ -1009,6 +1240,7 @@ impl eframe::App for App {
         self.poll_scan();
         self.poll_xray();
         self.poll_ip_check();
+        self.poll_app_update();
         if self.proxy.as_ref().is_some_and(|p| !p.is_running()) {
             self.proxy = None;
             self.status = "Proxy stopped".into();
@@ -1018,6 +1250,8 @@ impl eframe::App for App {
             || self.xray_rx.is_some()
             || self.ip_check_rx.is_some()
             || self.xray.is_some()
+            || self.app_update_rx.is_some()
+            || self.app_dl_rx.is_some()
         {
             ctx.request_repaint_after(Duration::from_millis(120));
         }
@@ -1069,8 +1303,66 @@ impl eframe::App for App {
                             self.save_state();
                         }
                         ui.hyperlink_to("GitHub repo", "https://github.com/TernuxPJ/OryvexSNI");
+                        let checking = self.app_update_rx.is_some();
+                        if ui
+                            .add_enabled(
+                                !checking,
+                                egui::Button::new(if checking {
+                                    "Checking..."
+                                } else {
+                                    "Check Updates"
+                                }),
+                            )
+                            .clicked()
+                        {
+                            self.start_app_update_check(true);
+                        }
+                        if !self.app_update_status.is_empty() && self.available_update.is_none() {
+                            ui.label(
+                                egui::RichText::new(&self.app_update_status).color(palette.muted),
+                            );
+                        }
                     });
                 });
+                if let Some(upd) = self.available_update.clone() {
+                    ui.add_space(6.0);
+                    egui::Frame::default()
+                        .fill(egui::Color32::from_rgb(23, 37, 84))
+                        .stroke(egui::Stroke::new(1.0, palette.primary_fill))
+                        .rounding(egui::Rounding::same(8.0))
+                        .inner_margin(egui::Margin::symmetric(12.0, 6.0))
+                        .show(ui, |ui| {
+                            ui.horizontal_wrapped(|ui| {
+                                ui.label(
+                                    egui::RichText::new(format!(
+                                        "New version v{} is available",
+                                        upd.version
+                                    ))
+                                    .color(egui::Color32::WHITE)
+                                    .strong(),
+                                );
+                                let btn_label = if self.app_dl_rx.is_some() {
+                                    "Downloading..."
+                                } else if upd.installer_url.is_some() {
+                                    "Download & Install"
+                                } else {
+                                    "Open Release"
+                                };
+                                if ui
+                                    .add_enabled(
+                                        self.app_dl_rx.is_none(),
+                                        primary_button(btn_label, palette.primary_fill),
+                                    )
+                                    .clicked()
+                                {
+                                    self.trigger_install_update(upd.clone());
+                                }
+                                if ui.button("Release Notes").clicked() {
+                                    open_external_url(&upd.page_url);
+                                }
+                            });
+                        });
+                }
             });
 
         egui::TopBottomPanel::bottom("logs_panel")
