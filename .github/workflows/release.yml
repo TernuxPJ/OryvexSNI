@@ -91,6 +91,16 @@ jobs:
           Add-Content -Path $env:USERPROFILE/.cargo/config.toml -Value '[target.x86_64-pc-windows-gnu]'
           Add-Content -Path $env:USERPROFILE/.cargo/config.toml -Value "linker = '$gcc'"
 
+      - name: Sync Cargo.toml version to release tag
+        shell: bash
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          if [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            sed -i.bak -E "0,/^version = \".*\"/s//version = \"${VER}\"/" Cargo.toml
+            rm -f Cargo.toml.bak
+            echo "Synced Cargo.toml version to ${VER}"
+          fi
+
       - name: Build
         run: cargo build --release --target ${{ matrix.target }}
 
@@ -171,6 +181,12 @@ jobs:
             "/DOUT_DIR=$(Resolve-Path dist)" `
             "/DOUT_BASE=OryvexSNI-Setup-$ver-x64" `
             "installer\windows\OryvexSNI.iss"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Inno Setup compiler failed with exit code $LASTEXITCODE"
+          }
+          if (-not (Test-Path "dist/OryvexSNI-Setup-$ver-x64.exe")) {
+            throw "Expected Inno Setup installer dist/OryvexSNI-Setup-$ver-x64.exe was not created"
+          }
 
       - uses: actions/upload-artifact@v4
         with:
@@ -319,6 +335,7 @@ jobs:
           test -f dist/sni-spoof-rs-linux-amd64-musl
           test -f dist/sni-spoof-rs-linux-arm64
           test -f dist/sni-spoof-rs-windows-amd64.zip
+          ls dist/OryvexSNI-Setup-*-x64.exe
           ls dist/OryvexSNI-android-*.apk
 
       - name: Release

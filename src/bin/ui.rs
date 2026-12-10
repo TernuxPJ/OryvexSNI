@@ -1,3 +1,5 @@
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, SocketAddr};
@@ -132,7 +134,12 @@ fn check_latest_release(current_version: &str) -> UpdateMsg {
 fn open_external_url(url: &str) {
     #[cfg(target_os = "windows")]
     {
-        let _ = Command::new("cmd").args(["/C", "start", "", url]).spawn();
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        let _ = Command::new("cmd")
+            .args(["/C", "start", "", url])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn();
     }
     #[cfg(unix)]
     {
@@ -173,26 +180,76 @@ if ($en -eq 1 -and (-not $srv -or $srv -match '127\.0\.0\.1|localhost')) {
     }
 }
 
-fn download_and_launch_installer(url: &str, filename: &str) -> Result<String, String> {
+#[derive(Debug, Clone)]
+enum DownloadEvent {
+    Progress {
+        downloaded: u64,
+        total: Option<u64>,
+    },
+    Finished(String),
+    Failed(String),
+}
+
+fn download_and_launch_installer(url: &str, filename: &str, tx: &Sender<DownloadEvent>) {
     let agent = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(120))
+        .timeout_connect(Duration::from_secs(20))
+        .timeout_read(Duration::from_secs(60))
         .build();
-    let resp = agent
-        .get(url)
-        .set("User-Agent", "OryvexSNI-Updater")
-        .call()
-        .map_err(|e| format!("Download failed: {e}"))?;
-    let mut bytes = Vec::new();
-    resp.into_reader()
-        .take(250 * 1024 * 1024)
-        .read_to_end(&mut bytes)
-        .map_err(|e| format!("Read failed: {e}"))?;
+    let resp = match agent.get(url).set("User-Agent", "OryvexSNI-Updater").call() {
+        Ok(r) => r,
+        Err(e) => {
+            let _ = tx.send(DownloadEvent::Failed(format!("Download failed: {e}")));
+            return;
+        }
+    };
+    let total = resp
+        .header("Content-Length")
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .filter(|&n| n > 0);
+    let _ = tx.send(DownloadEvent::Progress {
+        downloaded: 0,
+        total,
+    });
     let target_path = std::env::temp_dir().join(filename);
-    std::fs::write(&target_path, &bytes).map_err(|e| format!("Write failed: {e}"))?;
-    Command::new(&target_path)
-        .spawn()
-        .map_err(|e| format!("Failed to launch installer: {e}"))?;
-    Ok(target_path.display().to_string())
+    let mut file = match std::fs::File::create(&target_path) {
+        Ok(f) => f,
+        Err(e) => {
+            let _ = tx.send(DownloadEvent::Failed(format!("Write failed: {e}")));
+            return;
+        }
+    };
+    let mut reader = resp.into_reader().take(250 * 1024 * 1024);
+    let mut buf = [0u8; 64 * 1024];
+    let mut downloaded: u64 = 0;
+    loop {
+        match reader.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => {
+                if let Err(e) = file.write_all(&buf[..n]) {
+                    let _ = tx.send(DownloadEvent::Failed(format!("Write failed: {e}")));
+                    return;
+                }
+                downloaded += n as u64;
+                let _ = tx.send(DownloadEvent::Progress { downloaded, total });
+            }
+            Err(e) => {
+                let _ = tx.send(DownloadEvent::Failed(format!("Read failed: {e}")));
+                return;
+            }
+        }
+    }
+    if let Err(e) = file.flush() {
+        let _ = tx.send(DownloadEvent::Failed(format!("Flush failed: {e}")));
+        return;
+    }
+    drop(file);
+    if let Err(e) = Command::new(&target_path).spawn() {
+        let _ = tx.send(DownloadEvent::Failed(format!(
+            "Failed to launch installer: {e}"
+        )));
+        return;
+    }
+    let _ = tx.send(DownloadEvent::Finished(target_path.display().to_string()));
 }
 
 fn main() -> eframe::Result<()> {
@@ -213,7 +270,7 @@ fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([980.0, 860.0])
-            .with_min_inner_size([720.0, 620.0])
+            .with_min_inner_size([520.0, 560.0])
             .with_icon(load_window_icon())
             .with_title(format!("OryvexSNI {}", env!("CARGO_PKG_VERSION"))),
         renderer: eframe::Renderer::Glow,
@@ -508,7 +565,8 @@ struct App {
     saved_log_revision: u64,
     last_auto_save: Instant,
     app_update_rx: Option<Receiver<UpdateMsg>>,
-    app_dl_rx: Option<Receiver<Result<String, String>>>,
+    app_dl_rx: Option<Receiver<DownloadEvent>>,
+    app_dl_progress: Option<(u64, Option<u64>)>,
     available_update: Option<ReleaseUpdate>,
     app_update_status: String,
 }
@@ -608,6 +666,7 @@ impl App {
             last_auto_save: Instant::now(),
             app_update_rx: None,
             app_dl_rx: None,
+            app_dl_progress: None,
             available_update: None,
             app_update_status: String::new(),
         }
@@ -1209,11 +1268,12 @@ impl App {
                 return;
             }
             self.app_update_status = format!("Downloading {name}...");
+            self.app_dl_progress = Some((0, None));
             self.log.push(format!("Downloading installer {name}..."));
             let (tx, rx) = std::sync::mpsc::channel();
             self.app_dl_rx = Some(rx);
             std::thread::spawn(move || {
-                let _ = tx.send(download_and_launch_installer(&url, &name));
+                download_and_launch_installer(&url, &name, &tx);
             });
         } else {
             open_external_url(&upd.page_url);
@@ -1246,20 +1306,34 @@ impl App {
                 }
             }
         }
+        let mut dl_done = false;
+        let mut dl_events = Vec::new();
         if let Some(rx) = &self.app_dl_rx {
-            if let Ok(res) = rx.try_recv() {
-                self.app_dl_rx = None;
-                match res {
-                    Ok(path) => {
-                        self.app_update_status = "Installer launched".to_string();
-                        self.log.push(format!("Launched installer: {path}"));
-                    }
-                    Err(e) => {
-                        self.app_update_status = "Download failed".to_string();
-                        self.log.push(e);
-                    }
+            while let Ok(ev) = rx.try_recv() {
+                dl_events.push(ev);
+            }
+        }
+        for ev in dl_events {
+            match ev {
+                DownloadEvent::Progress { downloaded, total } => {
+                    self.app_dl_progress = Some((downloaded, total));
+                }
+                DownloadEvent::Finished(path) => {
+                    dl_done = true;
+                    self.app_dl_progress = None;
+                    self.app_update_status = "Installer launched".to_string();
+                    self.log.push(format!("Launched installer: {path}"));
+                }
+                DownloadEvent::Failed(e) => {
+                    dl_done = true;
+                    self.app_dl_progress = None;
+                    self.app_update_status = "Download failed".to_string();
+                    self.log.push(e);
                 }
             }
+        }
+        if dl_done {
+            self.app_dl_rx = None;
         }
     }
 }
@@ -1295,65 +1369,127 @@ impl eframe::App for App {
                     .inner_margin(egui::Margin::symmetric(16.0, 12.0)),
             )
             .show(ctx, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    ui.heading(
-                        egui::RichText::new(format!("OryvexSNI {}", env!("CARGO_PKG_VERSION")))
+                let compact = ui.available_width() < 680.0;
+                ui.vertical(|ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        egui::Frame::default()
+                            .fill(palette.primary_fill)
+                            .rounding(egui::Rounding::same(6.0))
+                            .inner_margin(egui::Margin::symmetric(8.0, 3.0))
+                            .show(ui, |ui| {
+                                ui.label(
+                                    egui::RichText::new("ORYVEX")
+                                        .color(egui::Color32::WHITE)
+                                        .strong()
+                                        .size(12.0),
+                                );
+                            });
+                        ui.heading(
+                            egui::RichText::new(format!(
+                                "OryvexSNI v{}",
+                                env!("CARGO_PKG_VERSION")
+                            ))
                             .color(palette.text),
-                    );
-                    status_pill(
-                        ui,
-                        if self.proxy.is_some() {
-                            "Proxy running"
-                        } else {
-                            "Proxy stopped"
-                        },
-                        if self.proxy.is_some() {
-                            palette.success_fill
-                        } else {
-                            palette.stopped_fill
-                        },
-                    );
-                    status_pill(
-                        ui,
-                        if self.xray.is_some() {
-                            "Xray running"
-                        } else {
-                            "Xray stopped"
-                        },
-                        if self.xray.is_some() {
-                            palette.primary_fill
-                        } else {
-                            palette.stopped_fill
-                        },
-                    );
-                    let (ip_text, ip_fill) = self.connection_status.pill(palette);
-                    status_pill(ui, &ip_text, ip_fill);
-                    ui.separator();
-                    ui.label(egui::RichText::new(&self.status).color(palette.muted));
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.checkbox(&mut self.light_mode, "Light").changed() {
-                            self.save_state();
-                        }
-                        ui.hyperlink_to("GitHub repo", "https://github.com/TernuxPJ/OryvexSNI");
-                        let checking = self.app_update_rx.is_some();
-                        if ui
-                            .add_enabled(
-                                !checking,
-                                egui::Button::new(if checking {
-                                    "Checking..."
-                                } else {
-                                    "Check Updates"
-                                }),
-                            )
-                            .clicked()
-                        {
-                            self.start_app_update_check(true);
-                        }
-                        if !self.app_update_status.is_empty() && self.available_update.is_none() {
-                            ui.label(
-                                egui::RichText::new(&self.app_update_status).color(palette.muted),
+                        );
+                        if !compact {
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if ui.checkbox(&mut self.light_mode, "Light").changed() {
+                                        self.save_state();
+                                    }
+                                    ui.hyperlink_to(
+                                        "GitHub repo",
+                                        "https://github.com/TernuxPJ/OryvexSNI",
+                                    );
+                                    let checking = self.app_update_rx.is_some();
+                                    if ui
+                                        .add_enabled(
+                                            !checking,
+                                            egui::Button::new(if checking {
+                                                "Checking..."
+                                            } else {
+                                                "Check Updates"
+                                            }),
+                                        )
+                                        .clicked()
+                                    {
+                                        self.start_app_update_check(true);
+                                    }
+                                    if !self.app_update_status.is_empty()
+                                        && self.available_update.is_none()
+                                    {
+                                        ui.label(
+                                            egui::RichText::new(&self.app_update_status)
+                                                .color(palette.muted),
+                                        );
+                                    }
+                                },
                             );
                         }
+                    });
+                    if compact {
+                        ui.add_space(4.0);
+                        ui.horizontal_wrapped(|ui| {
+                            let checking = self.app_update_rx.is_some();
+                            if ui
+                                .add_enabled(
+                                    !checking,
+                                    egui::Button::new(if checking {
+                                        "Checking..."
+                                    } else {
+                                        "Check Updates"
+                                    }),
+                                )
+                                .clicked()
+                            {
+                                self.start_app_update_check(true);
+                            }
+                            ui.hyperlink_to("GitHub repo", "https://github.com/TernuxPJ/OryvexSNI");
+                            if ui.checkbox(&mut self.light_mode, "Light").changed() {
+                                self.save_state();
+                            }
+                            if !self.app_update_status.is_empty()
+                                && self.available_update.is_none()
+                            {
+                                ui.label(
+                                    egui::RichText::new(&self.app_update_status)
+                                        .color(palette.muted),
+                                );
+                            }
+                        });
+                    }
+                    ui.add_space(6.0);
+                    ui.horizontal_wrapped(|ui| {
+                        status_pill(
+                            ui,
+                            if self.proxy.is_some() {
+                                "Proxy running"
+                            } else {
+                                "Proxy stopped"
+                            },
+                            if self.proxy.is_some() {
+                                palette.success_fill
+                            } else {
+                                palette.stopped_fill
+                            },
+                        );
+                        status_pill(
+                            ui,
+                            if self.xray.is_some() {
+                                "Xray running"
+                            } else {
+                                "Xray stopped"
+                            },
+                            if self.xray.is_some() {
+                                palette.primary_fill
+                            } else {
+                                palette.stopped_fill
+                            },
+                        );
+                        let (ip_text, ip_fill) = self.connection_status.pill(palette);
+                        status_pill(ui, &ip_text, ip_fill);
+                        ui.label(egui::RichText::new(&self.status).color(palette.muted));
                     });
                 });
                 if let Some(upd) = self.available_update.clone() {
@@ -1393,6 +1529,32 @@ impl eframe::App for App {
                                     open_external_url(&upd.page_url);
                                 }
                             });
+                            if let Some((downloaded, total)) = self.app_dl_progress {
+                                ui.add_space(6.0);
+                                let mb_done = downloaded as f64 / (1024.0 * 1024.0);
+                                let (frac, label) = if let Some(tot) = total {
+                                    let frac =
+                                        (downloaded as f32 / tot.max(1) as f32).clamp(0.0, 1.0);
+                                    let pct = (frac * 100.0).round() as u32;
+                                    let mb_tot = tot as f64 / (1024.0 * 1024.0);
+                                    let ver = &upd.version;
+                                    let txt = format!(
+                                        "Downloading v{ver} · {pct}% ({mb_done:.1}/{mb_tot:.1} MB)"
+                                    );
+                                    (frac, txt)
+                                } else {
+                                    (
+                                        0.35_f32,
+                                        format!("Downloading v{}... {mb_done:.1} MB", upd.version),
+                                    )
+                                };
+                                ui.add(
+                                    egui::ProgressBar::new(frac)
+                                        .fill(palette.primary_fill)
+                                        .text(label)
+                                        .animate(total.is_none()),
+                                );
+                            }
                         });
                 }
             });

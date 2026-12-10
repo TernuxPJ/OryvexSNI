@@ -137,6 +137,9 @@ OryvexSNI/
 │   ├── app/                          # VpnService, hev-socks5-tunnel & Xray-core integration
 │   ├── build.gradle.kts
 │   └── settings.gradle.kts
+├── installer/
+│   └── windows/
+│       └── OryvexSNI.iss             # Inno Setup 6 Windows installer script
 ├── branding/
 │   ├── oryvexsni-256.png             # Official app icon (256x256)
 │   ├── oryvexsni-512.png             # High-DPI app icon (512x512)
@@ -153,7 +156,7 @@ OryvexSNI/
 
 ### Quick Start (Prebuilt Release)
 1. Download the latest package for your OS from [GitHub Releases](https://github.com/TernuxPJ/OryvexSNI/releases/latest):
-   - **Windows (x64):** Extract the Windows bundle and run `sni-spoof-rs-ui.exe` (Administrator recommended for WinDivert).
+   - **Windows (x64):** Run the Inno Setup 6 installer (`OryvexSNI-Setup-*-x64.exe`) or extract the portable `sni-spoof-rs-windows-amd64.zip` bundle and run `sni-spoof-rs-ui.exe` (Administrator recommended for WinDivert).
    - **Linux (x64 / ARM64):** Extract the Linux archive and run `./sni-spoof-rs-ui` (GUI) or `./sni-spoof-rs` (CLI).
    - **Android (7.0+ / 8.0+):** Install `OryvexSNI-android-universal.apk` (or `arm64-v8a` / `armeabi-v7a` APK).
 2. Paste an Xray share link (`vless://`, `vmess://`, `trojan://`) or select a scanned clean SNI domain, then click/tap the **CONNECT** orb.
