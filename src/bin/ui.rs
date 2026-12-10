@@ -52,7 +52,7 @@ fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1020.0, 880.0])
-            .with_min_inner_size([740.0, 640.0])
+            .with_min_inner_size([560.0, 520.0])
             .with_icon(load_oryvex_window_icon())
             .with_title(format!("Oryvex SNI {}", env!("CARGO_PKG_VERSION"))),
         renderer: eframe::Renderer::Glow,
@@ -1064,61 +1064,67 @@ impl eframe::App for App {
                     .inner_margin(egui::Margin::symmetric(16.0, 12.0)),
             )
             .show(ctx, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    egui::Frame::default()
-                        .fill(palette.primary_fill)
-                        .rounding(egui::Rounding::same(6.0))
-                        .inner_margin(egui::Margin::symmetric(8.0, 3.0))
-                        .show(ui, |ui| {
-                            ui.label(
-                                egui::RichText::new("ORYVEX")
-                                    .color(egui::Color32::WHITE)
-                                    .strong()
-                                    .size(12.0),
-                            );
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        egui::Frame::default()
+                            .fill(palette.primary_fill)
+                            .rounding(egui::Rounding::same(6.0))
+                            .inner_margin(egui::Margin::symmetric(8.0, 3.0))
+                            .show(ui, |ui| {
+                                ui.label(
+                                    egui::RichText::new("ORYVEX")
+                                        .color(egui::Color32::WHITE)
+                                        .strong()
+                                        .size(12.0),
+                                );
+                            });
+                        ui.heading(
+                            egui::RichText::new(format!("Oryvex SNI v{}", env!("CARGO_PKG_VERSION")))
+                                .color(palette.text)
+                                .strong(),
+                        );
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.checkbox(&mut self.light_mode, "Light").changed() {
+                                self.save_state();
+                            }
                         });
-                    ui.heading(
-                        egui::RichText::new(format!("Oryvex SNI v{}", env!("CARGO_PKG_VERSION")))
-                            .color(palette.text)
-                            .strong(),
-                    );
-                    status_pill(
-                        ui,
-                        if self.proxy.is_some() {
-                            "Proxy running"
-                        } else {
-                            "Proxy stopped"
-                        },
-                        if self.proxy.is_some() {
-                            palette.success_fill
-                        } else {
-                            palette.stopped_fill
-                        },
-                    );
-                    status_pill(
-                        ui,
-                        if self.xray.is_some() {
-                            "Xray running"
-                        } else {
-                            "Xray stopped"
-                        },
-                        if self.xray.is_some() {
-                            palette.primary_fill
-                        } else {
-                            palette.stopped_fill
-                        },
-                    );
-                    let (ip_text, ip_fill) = self.connection_status.pill(palette);
-                    status_pill(ui, &ip_text, ip_fill);
-                    ui.separator();
-                    ui.label(egui::RichText::new(&self.status).color(palette.muted));
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.checkbox(&mut self.light_mode, "Light").changed() {
-                            self.save_state();
-                        }
-                        ui.hyperlink_to(
-                            "oryvex.top",
-                            "https://oryvex.top",
+                    });
+                    ui.add_space(6.0);
+                    ui.horizontal_wrapped(|ui| {
+                        status_pill(
+                            ui,
+                            if self.proxy.is_some() {
+                                "Proxy running"
+                            } else {
+                                "Proxy stopped"
+                            },
+                            if self.proxy.is_some() {
+                                palette.success_fill
+                            } else {
+                                palette.stopped_fill
+                            },
+                        );
+                        status_pill(
+                            ui,
+                            if self.xray.is_some() {
+                                "Xray running"
+                            } else {
+                                "Xray stopped"
+                            },
+                            if self.xray.is_some() {
+                                palette.primary_fill
+                            } else {
+                                palette.stopped_fill
+                            },
+                        );
+                        let (ip_text, ip_fill) = self.connection_status.pill(palette);
+                        status_pill(ui, &ip_text, ip_fill);
+                        ui.separator();
+                        ui.add(
+                            egui::Label::new(
+                                egui::RichText::new(&self.status).color(palette.muted),
+                            )
+                            .wrap(),
                         );
                     });
                 });

@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://oryvex.top"><img src="https://img.shields.io/badge/Website-oryvex.top-2F6BFF?style=for-the-badge" alt="Website" /></a>
+  <a href="https://github.com/TernuxPJ/OryvexSNI/releases"><img src="https://img.shields.io/badge/Releases-Download-2F6BFF?style=for-the-badge" alt="Releases" /></a>
   <img src="https://img.shields.io/badge/Platforms-Windows%20%7C%20Linux%20%7C%20macOS-0A101D?style=for-the-badge" alt="Platforms" />
   <img src="https://img.shields.io/badge/Engine-Pure%20Rust%20%2B%20egui-16A34A?style=for-the-badge" alt="Pure Rust" />
   <img src="https://img.shields.io/badge/License-MIT-1F2937?style=for-the-badge" alt="MIT License" />
@@ -172,4 +172,4 @@ cargo build --release --features ui --bin sni-spoof-rs-ui
 ## License & Attribution
 
 Released under the **MIT License** (see [`LICENSE`](LICENSE)).  
-Themed, branded, and packaged in the **Oryvex** Ink Obsidian & Royal Blue ecosystem ([oryvex.top](https://oryvex.top)), built upon the open-source `sni-spoofing-rust` packet engine.
+Themed, branded, and packaged in the **Oryvex** Ink Obsidian & Royal Blue ecosystem, built upon the open-source `sni-spoofing-rust` packet engine.
