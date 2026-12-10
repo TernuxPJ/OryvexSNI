@@ -555,7 +555,10 @@ impl App {
             ip_check_rx: None,
             connection_status: ConnectionStatus::Idle,
             logging_enabled,
-            light_mode: saved.as_ref().map(|state| state.light_mode).unwrap_or(false),
+            light_mode: saved
+                .as_ref()
+                .map(|state| state.light_mode)
+                .unwrap_or(false),
             scan_timeout_secs: saved
                 .as_ref()
                 .map(|state| state.scan_timeout_secs.clone())
@@ -1351,7 +1354,7 @@ impl eframe::App for App {
                                 if ui
                                     .add_enabled(
                                         self.app_dl_rx.is_none(),
-                                        primary_button(btn_label, palette.primary_fill),
+                                        filled_button(btn_label, palette.primary_fill),
                                     )
                                     .clicked()
                                 {
@@ -1447,8 +1450,8 @@ impl App {
 
                 let painter = ui.painter();
                 let center = rect.center();
-                let outer_r = 64.0;
-                let inner_r = 52.0;
+                let outer_r: f32 = 64.0;
+                let inner_r: f32 = 52.0;
                 let glow_alpha = if response.hovered() { 64 } else { 36 };
                 let glow_color = egui::Color32::from_rgba_unmultiplied(
                     ring_color.r(),
@@ -1457,7 +1460,7 @@ impl App {
                     glow_alpha,
                 );
                 painter.circle_filled(center, outer_r, glow_color);
-                painter.circle_stroke(center, inner_r + 5.0, egui::Stroke::new(3.0, ring_color));
+                painter.circle_stroke(center, inner_r + 5.0, egui::Stroke::new(3.0_f32, ring_color));
                 let disc_fill = if self.light_mode {
                     egui::Color32::from_rgb(245, 249, 255)
                 } else if any_up {
