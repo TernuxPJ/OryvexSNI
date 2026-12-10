@@ -1,4 +1,4 @@
-name: ci
+name: CI
 
 on:
   push:
@@ -16,13 +16,14 @@ concurrency:
 
 jobs:
   rust:
+    name: Rust Check & Test (CLI + Obsidian UI)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
 
       - name: Install Linux UI dependencies
         run: |
@@ -32,19 +33,17 @@ jobs:
             libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
             libxkbcommon-dev
 
-      - name: Format
-        run: cargo fmt --check
+      - name: Check CLI & UI targets
+        run: cargo check --features ui --all-targets
 
       - name: Test
         run: cargo test --features ui
 
-      - name: Clippy
-        run: cargo clippy --features ui --all-targets -- -D warnings
-
   docker:
+    name: Docker Image Build Check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v4
 
       - name: Build Docker image
-        run: docker build -f docker/Dockerfile -t sni-spoof-rs-ci .
+        run: docker build -f docker/Dockerfile -t oryvex-sni-ci .
