@@ -140,6 +140,7 @@ fn open_external_url(url: &str) {
     }
 }
 
+#[allow(dead_code)]
 fn clear_local_system_proxy() {
     #[cfg(target_os = "windows")]
     {
@@ -1359,7 +1360,7 @@ impl eframe::App for App {
                     ui.add_space(6.0);
                     egui::Frame::default()
                         .fill(egui::Color32::from_rgb(23, 37, 84))
-                        .stroke(egui::Stroke::new(1.0, palette.primary_fill))
+                        .stroke(egui::Stroke::new(1.0_f32, palette.primary_fill))
                         .rounding(egui::Rounding::same(8.0))
                         .inner_margin(egui::Margin::symmetric(12.0, 6.0))
                         .show(ui, |ui| {
