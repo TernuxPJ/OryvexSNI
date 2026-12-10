@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="branding/oryvexsni-256.png" width="108" height="108" alt="OryvexSNI" />
+</p>
+
 <h1 align="center">OryvexSNI</h1>
 
 <p align="center">
@@ -9,6 +13,10 @@
   <a href="https://github.com/TernuxPJ/OryvexSNI/releases/latest"><img src="https://img.shields.io/badge/Download-Latest%20Release-2563EB?style=for-the-badge" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/Core-Rust%20%2B%20egui-0D0D10?style=for-the-badge" alt="Rust + egui" />
   <img src="https://img.shields.io/badge/Platforms-Windows%20%7C%20Linux%20%7C%20macOS-10B981?style=for-the-badge" alt="Platforms" />
+</p>
+
+<p align="center">
+  <img src=".github/assets/oryvexsni-banner.webp" width="100%" alt="OryvexSNI Banner" />
 </p>
 
 ## Overview
