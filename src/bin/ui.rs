@@ -140,6 +140,38 @@ fn open_external_url(url: &str) {
     }
 }
 
+fn clear_local_system_proxy() {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        let script = r#"
+$path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
+$en = (Get-ItemProperty -Path $path -Name ProxyEnable -ErrorAction SilentlyContinue).ProxyEnable
+$srv = (Get-ItemProperty -Path $path -Name ProxyServer -ErrorAction SilentlyContinue).ProxyServer
+if ($en -eq 1 -and (-not $srv -or $srv -match '127\.0\.0\.1|localhost')) {
+    Set-ItemProperty -Path $path -Name ProxyEnable -Value 0
+    Remove-ItemProperty -Path $path -Name ProxyServer -ErrorAction SilentlyContinue
+    Remove-ItemProperty -Path $path -Name ProxyOverride -ErrorAction SilentlyContinue
+    Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class WI { [DllImport("wininet.dll", SetLastError=true)] public static extern bool InternetSetOption(IntPtr h, int o, IntPtr b, int l); }' -ErrorAction SilentlyContinue
+    [WI]::InternetSetOption([IntPtr]::Zero, 39, [IntPtr]::Zero, 0) | Out-Null
+    [WI]::InternetSetOption([IntPtr]::Zero, 37, [IntPtr]::Zero, 0) | Out-Null
+}
+"#;
+        let _ = Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                script,
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .status();
+    }
+}
+
 fn download_and_launch_installer(url: &str, filename: &str) -> Result<String, String> {
     let agent = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(120))

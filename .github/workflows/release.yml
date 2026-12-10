@@ -229,9 +229,12 @@ jobs:
           rm -rf "$WORK"
           ls -lh android/app/src/main/jniLibs/*/*.so
 
-      - name: Generate Release Signing Keystore
+      - name: Ensure Persistent Release Signing Keystore
         run: |
-          keytool -genkeypair -v             -keystore android/app/oryvex-release.jks             -alias oryvex             -keyalg RSA -keysize 2048 -validity 10000             -storepass oryvex-android-release             -keypass oryvex-android-release             -dname "CN=Oryvex, OU=Mobile, O=Oryvex, L=Global, S=NA, C=US"
+          if [ ! -f android/app/oryvex-release.jks ]; then
+            keytool -genkeypair -v -keystore android/app/oryvex-release.jks -alias oryvex -keyalg RSA -keysize 2048 -validity 10000 -storepass oryvex-android-release -keypass oryvex-android-release -dname "CN=OryvexSNI, OU=Mobile, O=Oryvex, L=Global, S=NA, C=US"
+          fi
+          keytool -list -keystore android/app/oryvex-release.jks -storepass oryvex-android-release -alias oryvex >/dev/null
 
       - name: Build Android Universal + ABI APKs (API 24+ / Android 7+ & 8+)
         env:
@@ -296,6 +299,8 @@ jobs:
 
       - name: Commit binaries to releases/ folder
         run: |
+          git fetch origin main
+          git checkout -B main origin/main
           mkdir -p releases
           rm -f releases/*macos*
           cp dist/sni-spoof-rs-linux-amd64 releases/
