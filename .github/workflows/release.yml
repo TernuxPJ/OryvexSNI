@@ -15,30 +15,31 @@ concurrency:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - target: x86_64-unknown-linux-gnu
-            os: ubuntu-latest
+            os: ubuntu-24.04
             name: sni-spoof-rs-linux-amd64
             ui_name: sni-spoof-rs-ui-linux-amd64
             xray_asset: Xray-linux-64.zip
           - target: x86_64-unknown-linux-musl
-            os: ubuntu-latest
+            os: ubuntu-24.04
             name: sni-spoof-rs-linux-amd64-musl
             ui_name: ""
             xray_asset: ""
           - target: aarch64-unknown-linux-gnu
-            os: ubuntu-latest
+            os: ubuntu-24.04
             name: sni-spoof-rs-linux-arm64
             ui_name: ""
             xray_asset: ""
           - target: x86_64-apple-darwin
-            os: macos-latest
+            os: macos-15
             name: sni-spoof-rs-macos-amd64
             ui_name: sni-spoof-rs-ui-macos-amd64
             xray_asset: Xray-macos-64.zip
           - target: aarch64-apple-darwin
-            os: macos-latest
+            os: macos-15
             name: sni-spoof-rs-macos-arm64
             ui_name: sni-spoof-rs-ui-macos-arm64
             xray_asset: Xray-macos-arm64-v8a.zip
@@ -163,7 +164,7 @@ jobs:
 
   release:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:

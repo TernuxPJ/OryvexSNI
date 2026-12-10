@@ -261,7 +261,7 @@ fn palette(light_mode: bool) -> Palette {
 fn section_frame(palette: Palette) -> egui::Frame {
     egui::Frame::group(&egui::Style::default())
         .fill(palette.section_fill)
-        .stroke(egui::Stroke::new(1.0, palette.border))
+        .stroke(egui::Stroke::new(1.0_f32, palette.border))
         .rounding(egui::Rounding::same(14.0))
         .inner_margin(egui::Margin::same(16.0))
 }
@@ -1189,10 +1189,10 @@ impl App {
                 );
 
                 ui.add_space(10.0);
-                let sni_text = if self.form.sni.trim().is_empty() {
+                let sni_text = if self.form.fake_sni.trim().is_empty() {
                     "Auto SNI"
                 } else {
-                    self.form.sni.trim()
+                    self.form.fake_sni.trim()
                 };
                 let target_text = if self.form.connect.trim().is_empty() {
                     "Not set"
